@@ -7,6 +7,12 @@ export type DashboardStats = {
   submitted_records: number;
   approved_records: number;
   flagged_records: number;
+  record_workflow: RecordWorkflowStat[];
+};
+
+export type RecordWorkflowStat = {
+  state: string;
+  count: number;
 };
 
 export type LanguageStat = {

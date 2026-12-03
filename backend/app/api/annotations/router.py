@@ -17,6 +17,9 @@ from app.repositories.annotation_repository import (
 from app.models.project import ProjectMembership
 from app.models.record import Record
 from app.models.user import User
+from app.services.guideline_service import (
+    require_current_guideline_acknowledgement,
+)
 
 from app.schemas.annotation import (
     AnnotationDraftRequest,
@@ -123,13 +126,15 @@ def flag_record(
     )
 
     return service.flag_record(
-        payload.record_id
+        payload.record_id,
+        payload.reason,
+        current_user.id,
     )
     
 # Get the latest annotation for a record
 @router.get(
     "/{record_id}",
-    response_model=AnnotationResponse,
+    response_model=AnnotationResponse | None,
 )
 def get_annotation(
     record_id: UUID,
@@ -161,9 +166,17 @@ def _require_assigned_record(
     current_user: User,
     membership: ProjectMembership,
 ) -> None:
+    require_current_guideline_acknowledgement(
+        db,
+        membership.project_id,
+        current_user.id,
+    )
     record = (
         db.query(Record)
-        .filter(Record.id == record_id)
+        .filter(
+            Record.id == record_id,
+            Record.project_id == membership.project_id,
+        )
         .first()
     )
     if record is None or (

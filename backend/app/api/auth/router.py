@@ -28,7 +28,9 @@ router = APIRouter(
     prefix="/auth",
     tags=["Authentication"],
 )
-security = HTTPBearer()
+security = HTTPBearer(
+    description="Use a Firebase ID token as the bearer token.",
+)
 
 # GET /auth/me - Get the current authenticated user
 @router.get(

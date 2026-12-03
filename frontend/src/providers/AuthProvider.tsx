@@ -3,6 +3,7 @@
 import {
   User,
   onAuthStateChanged,
+  signOut,
   type Auth as FirebaseAuth,
 } from "firebase/auth";
 
@@ -13,6 +14,7 @@ import {
   useState,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import { getFirebaseAuth, isFirebaseConfigured } from "@/lib/firebase";
 import {
@@ -29,6 +31,9 @@ import {
 } from "@/services/projects";
 
 type UserProfile = AccountProfile & { role: UserRole };
+const IDLE_TIMEOUT_MS = 5 * 60 * 1000;
+const LAST_ACTIVITY_KEY = "auth-last-activity";
+
 type AuthContextType = {
   user: User | null;
   profile: UserProfile | null;
@@ -90,8 +95,30 @@ export function AuthProvider({
     const unsubscribe = onAuthStateChanged(
       firebaseAuth,
       async (firebaseUser) => {
+        if (firebaseUser) {
+          const savedActivity = Number(
+            window.localStorage.getItem(LAST_ACTIVITY_KEY),
+          );
+          if (
+            Number.isFinite(savedActivity) &&
+            savedActivity > 0 &&
+            Date.now() - savedActivity >= IDLE_TIMEOUT_MS
+          ) {
+            setLoading(true);
+            try {
+              await signOut(firebaseAuth);
+            } catch {
+              toast.error("Could not end the expired session. Please try again.");
+              setLoading(false);
+            }
+            return;
+          }
+        }
+
         setUser(firebaseUser);
         if (!firebaseUser) {
+          window.localStorage.removeItem(LAST_ACTIVITY_KEY);
+          queryClient.clear();
           setAccount(null);
           setProfile(null);
           setProjects([]);
@@ -149,7 +176,102 @@ export function AuthProvider({
     );
 
     return () => unsubscribe();
-  }, []);
+  }, [queryClient]);
+
+  useEffect(() => {
+    if (!user) return;
+
+    let firebaseAuth: FirebaseAuth;
+    try {
+      firebaseAuth = getFirebaseAuth();
+    } catch {
+      return;
+    }
+
+    const savedActivity = Number(
+      window.localStorage.getItem(LAST_ACTIVITY_KEY),
+    );
+    let lastActivity =
+      Number.isFinite(savedActivity) && savedActivity > 0
+        ? savedActivity
+        : Date.now();
+    let lastPersistedActivity = lastActivity;
+    let timeout: number;
+
+    if (!Number.isFinite(savedActivity) || savedActivity <= 0) {
+      window.localStorage.setItem(
+        LAST_ACTIVITY_KEY,
+        String(lastActivity),
+      );
+    }
+
+    const checkIdle = () => {
+      const sharedActivity = Number(
+        window.localStorage.getItem(LAST_ACTIVITY_KEY),
+      );
+      if (Number.isFinite(sharedActivity) && sharedActivity > 0) {
+        lastActivity = Math.max(lastActivity, sharedActivity);
+      }
+
+      const remaining =
+        lastActivity + IDLE_TIMEOUT_MS - Date.now();
+      if (remaining > 0) {
+        timeout = window.setTimeout(checkIdle, remaining);
+        return;
+      }
+
+      void signOut(firebaseAuth).catch(() => {
+        toast.error("Automatic sign-out failed. Please sign out manually.");
+        timeout = window.setTimeout(checkIdle, 60_000);
+      });
+    };
+
+    const recordActivity = () => {
+      lastActivity = Date.now();
+      if (lastActivity - lastPersistedActivity >= 5_000) {
+        window.localStorage.setItem(
+          LAST_ACTIVITY_KEY,
+          String(lastActivity),
+        );
+        lastPersistedActivity = lastActivity;
+      }
+      window.clearTimeout(timeout);
+      timeout = window.setTimeout(checkIdle, IDLE_TIMEOUT_MS);
+    };
+
+    const syncActivity = (event: StorageEvent) => {
+      if (event.key !== LAST_ACTIVITY_KEY || !event.newValue) return;
+      const sharedActivity = Number(event.newValue);
+      if (!Number.isFinite(sharedActivity) || sharedActivity <= 0) return;
+      lastActivity = Math.max(lastActivity, sharedActivity);
+      window.clearTimeout(timeout);
+      timeout = window.setTimeout(
+        checkIdle,
+        Math.max(0, lastActivity + IDLE_TIMEOUT_MS - Date.now()),
+      );
+    };
+
+    const activityEvents = [
+      "pointerdown",
+      "keydown",
+      "mousemove",
+      "scroll",
+      "touchstart",
+    ] as const;
+    activityEvents.forEach((event) =>
+      window.addEventListener(event, recordActivity, { passive: true }),
+    );
+    window.addEventListener("storage", syncActivity);
+    checkIdle();
+
+    return () => {
+      window.clearTimeout(timeout);
+      activityEvents.forEach((event) =>
+        window.removeEventListener(event, recordActivity),
+      );
+      window.removeEventListener("storage", syncActivity);
+    };
+  }, [user]);
 
   const refreshProfile = () => {
     if (user) {
@@ -203,11 +325,19 @@ export function AuthProvider({
 
   const addProject = async (name: string) => {
     const created: Project = await createProjectRequest(name);
-    const membership: ProjectMembership = {
+    const fallbackMembership: ProjectMembership = {
       ...created,
       role: "ADMIN",
     };
-    setProjects((current) => [...current, membership]);
+    const availableProjects = await getMyProjects();
+    const membership =
+      availableProjects.find((project) => project.id === created.id) ??
+      fallbackMembership;
+    setProjects(
+      availableProjects.length > 0
+        ? availableProjects
+        : [...projects, fallbackMembership],
+    );
     setActiveProject(membership);
     if (account) {
       setProfile({ ...account, role: membership.role });

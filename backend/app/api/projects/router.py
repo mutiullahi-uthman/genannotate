@@ -14,6 +14,7 @@ from app.schemas.project import (
     ProjectMembershipResponse,
     ProjectResponse,
 )
+from app.services.guideline_service import initialize_project_guidelines
 
 
 router = APIRouter(prefix="/projects", tags=["Projects"])
@@ -70,6 +71,11 @@ def create_project(
             role=UserRole.ADMIN,
             active=True,
         )
+    )
+    initialize_project_guidelines(
+        db,
+        project.id,
+        current_user.id,
     )
     db.commit()
     db.refresh(project)

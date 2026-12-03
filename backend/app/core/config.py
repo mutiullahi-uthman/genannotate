@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     APP_VERSION: str = "1.0.0"
     APP_ENV: str = "development"
     DEBUG: bool = True
+    SENTRY_DSN: str | None = None
 
     API_V1_PREFIX: str = "/api/v1"
 
@@ -27,6 +28,7 @@ class Settings(BaseSettings):
     FIREBASE_PRIVATE_KEY: str = Field(...)
 
     GCS_BUCKET_NAME: str = Field(...)
+    GCS_SIGNING_SERVICE_ACCOUNT: str | None = None
 
     FRONTEND_ORIGINS: list[str] = Field(
         default=["http://localhost:3000", "http://127.0.0.1:3000"]

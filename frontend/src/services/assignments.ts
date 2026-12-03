@@ -9,6 +9,11 @@ export type AssignmentCandidate = {
   item_text: string | null;
 };
 
+export type AssignedRecord = AssignmentCandidate & {
+  assignee_id: string;
+  state: string;
+};
+
 export type ProjectAnnotator = {
   id: string;
   full_name: string;
@@ -36,6 +41,22 @@ export async function getUnassignedRecords({
       },
     },
   );
+  return response.data;
+}
+
+export async function getAssignedRecords({
+  datasetId,
+  versionId,
+}: {
+  datasetId: string;
+  versionId: string;
+}) {
+  const response = await api.get<AssignedRecord[]>("/assignments/assigned", {
+    params: {
+      dataset_id: datasetId,
+      dataset_version_id: versionId,
+    },
+  });
   return response.data;
 }
 
@@ -72,6 +93,14 @@ export async function distributeRecords({
       assignee_ids: assigneeIds,
       limit,
     },
+  );
+  return response.data;
+}
+
+export async function unassignSelectedRecords(recordIds: string[]) {
+  const response = await api.post<{ unassigned_count: number }>(
+    "/assignments/unassign-bulk",
+    { record_ids: recordIds },
   );
   return response.data;
 }

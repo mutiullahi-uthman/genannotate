@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: GenAnnotate
+    orgId: 1
+    folder: GenAnnotate
+    type: file
+    disableDeletion: false
+    editable: false
+    options:
+      path: /var/lib/grafana/dashboards

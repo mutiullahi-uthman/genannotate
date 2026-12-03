@@ -1,0 +1,178 @@
+name: Backend CI and deploy
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-deploy.yml"
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: postgresql+psycopg://ci:ci@localhost:5432/genannotate
+      REDIS_URL: redis://localhost:6379/0
+      CELERY_BROKER_URL: redis://localhost:6379/1
+      CELERY_RESULT_BACKEND: redis://localhost:6379/2
+      FIREBASE_PROJECT_ID: genannotate-ci
+      FIREBASE_CLIENT_EMAIL: firebase-adminsdk@genannotate-ci.iam.gserviceaccount.com
+      GCS_BUCKET_NAME: genannotate-ci
+      GCS_SIGNING_SERVICE_ACCOUNT: storage-signer@genannotate-ci.iam.gserviceaccount.com
+      FRONTEND_ORIGINS: '["https://example.invalid"]'
+      APP_ENV: test
+      APP_VERSION: ci
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Create ephemeral Firebase test credential
+        run: |
+          openssl genrsa -out "$RUNNER_TEMP/firebase-ci-key.pem" 2048
+          {
+            echo 'FIREBASE_PRIVATE_KEY<<EOF'
+            cat "$RUNNER_TEMP/firebase-ci-key.pem"
+            echo EOF
+          } >> "$GITHUB_ENV"
+
+      - name: Run backend tests
+        run: python -m unittest discover -s tests -v
+
+  deploy:
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      GCP_REGION: ${{ vars.GCP_REGION }}
+      GCP_ARTIFACT_REGISTRY_LOCATION: ${{ vars.GCP_ARTIFACT_REGISTRY_LOCATION }}
+      GCP_ARTIFACT_REGISTRY_REPOSITORY: ${{ vars.GCP_ARTIFACT_REGISTRY_REPOSITORY }}
+      GCP_CLOUD_RUN_API_SERVICE: ${{ vars.GCP_CLOUD_RUN_API_SERVICE }}
+      GCP_CLOUD_RUN_MIGRATION_JOB: ${{ vars.GCP_CLOUD_RUN_MIGRATION_JOB }}
+      GCP_GCE_WORKER_INSTANCE: ${{ vars.GCP_GCE_WORKER_INSTANCE }}
+      GCP_GCE_WORKER_ZONE: ${{ vars.GCP_GCE_WORKER_ZONE }}
+      GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+      GCP_DEPLOY_SERVICE_ACCOUNT: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate deployment configuration
+        run: |
+          for name in \
+            GCP_PROJECT_ID \
+            GCP_REGION \
+            GCP_ARTIFACT_REGISTRY_LOCATION \
+            GCP_ARTIFACT_REGISTRY_REPOSITORY \
+            GCP_CLOUD_RUN_API_SERVICE \
+            GCP_CLOUD_RUN_MIGRATION_JOB \
+            GCP_GCE_WORKER_INSTANCE \
+            GCP_GCE_WORKER_ZONE \
+            GCP_WORKLOAD_IDENTITY_PROVIDER \
+            GCP_DEPLOY_SERVICE_ACCOUNT; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Set the GitHub Actions variable ${name} before deploying."
+              exit 1
+            fi
+          done
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+
+      - name: Configure Artifact Registry
+        run: gcloud auth configure-docker "${GCP_ARTIFACT_REGISTRY_LOCATION}-docker.pkg.dev" --quiet
+
+      - name: Build and publish backend image
+        run: |
+          image="${GCP_ARTIFACT_REGISTRY_LOCATION}-docker.pkg.dev/${GCP_PROJECT_ID}/${GCP_ARTIFACT_REGISTRY_REPOSITORY}/genannotate-backend:${GITHUB_SHA}"
+          echo "IMAGE_URI=${image}" >> "$GITHUB_ENV"
+          docker build --tag "$image" ./backend
+          docker push "$image"
+
+      - name: Run database migrations
+        run: |
+          gcloud run jobs update "$GCP_CLOUD_RUN_MIGRATION_JOB" \
+            --project "$GCP_PROJECT_ID" \
+            --region "$GCP_REGION" \
+            --image "$IMAGE_URI" \
+            --command alembic \
+            --args upgrade,head \
+            --quiet
+          gcloud run jobs execute "$GCP_CLOUD_RUN_MIGRATION_JOB" \
+            --project "$GCP_PROJECT_ID" \
+            --region "$GCP_REGION" \
+            --wait \
+            --quiet
+
+      - name: Deploy API to Cloud Run
+        run: |
+          gcloud run deploy "$GCP_CLOUD_RUN_API_SERVICE" \
+            --project "$GCP_PROJECT_ID" \
+            --region "$GCP_REGION" \
+            --image "$IMAGE_URI" \
+            --port 8000 \
+            --allow-unauthenticated \
+            --quiet
+
+      - name: Verify API deployment
+        run: |
+          api_url="$(gcloud run services describe "$GCP_CLOUD_RUN_API_SERVICE" \
+            --project "$GCP_PROJECT_ID" \
+            --region "$GCP_REGION" \
+            --format='value(status.url)')"
+          curl --fail --silent --show-error --retry 12 --retry-delay 5 \
+            --retry-connrefused "${api_url}/api/v1/health"
+          curl --fail --silent --show-error "${api_url}/openapi.json" \
+            | jq -e '.paths["/api/v1/assignments/assigned"] and .paths["/api/v1/assignments/unassign-bulk"]' \
+            > /dev/null
+
+      - name: Deploy Celery worker to Compute Engine
+        run: |
+          gcloud compute scp \
+            --project "$GCP_PROJECT_ID" \
+            --zone "$GCP_GCE_WORKER_ZONE" \
+            --tunnel-through-iap \
+            --quiet \
+            backend/deploy/deploy-worker.sh \
+            "${GCP_GCE_WORKER_INSTANCE}:/tmp/genannotate-deploy-worker.sh"
+          gcloud compute ssh "$GCP_GCE_WORKER_INSTANCE" \
+            --project "$GCP_PROJECT_ID" \
+            --zone "$GCP_GCE_WORKER_ZONE" \
+            --tunnel-through-iap \
+            --quiet \
+            --command="sudo bash /tmp/genannotate-deploy-worker.sh '${IMAGE_URI}' '${GCP_ARTIFACT_REGISTRY_LOCATION}-docker.pkg.dev' && rm -f /tmp/genannotate-deploy-worker.sh"

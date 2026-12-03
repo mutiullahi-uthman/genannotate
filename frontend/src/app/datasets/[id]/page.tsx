@@ -15,6 +15,8 @@ from "@/components/datasets/UploadDatasetFile";
 
 import ImportJobsTable
 from "@/components/datasets/ImportJobsTable";
+import DatasetAnnotationConfig from "@/components/datasets/DatasetAnnotationConfig";
+import DatasetLoadError from "@/components/datasets/DatasetLoadError";
 import { PageSkeleton } from "@/components/ui/Skeleton";
 import { api } from "@/services/api";
 import { useQueryClient } from "@tanstack/react-query";
@@ -30,7 +32,7 @@ export default function DatasetDetailPage() {
   const datasetId =
     params.id as string;
 
-  const { data, isLoading, isError } =
+  const { data, isLoading, isError, error, refetch } =
     useDataset(
       datasetId
     );
@@ -69,9 +71,11 @@ export default function DatasetDetailPage() {
 
   if (isError || !data) {
     return (
-      <p role="alert" className="text-red-700 dark:text-red-300">
-        Dataset details could not be loaded.
-      </p>
+      <DatasetLoadError
+        error={error}
+        resource="detail"
+        onRetry={() => void refetch()}
+      />
     );
   }
 
@@ -102,6 +106,25 @@ export default function DatasetDetailPage() {
 
       {canManageDataset && (
         <UploadDatasetFile datasetId={datasetId} />
+      )}
+
+      {canManageDataset && data.versions.length > 0 && (
+        <section className="space-y-4">
+          <header>
+            <h2 className="text-xl font-semibold">Annotation configuration</h2>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              Set the codebook and project-approved field choices for each
+              dataset version before assigning annotation work.
+            </p>
+          </header>
+          {data.versions.map((version) => (
+            <DatasetAnnotationConfig
+              key={version.id}
+              datasetId={datasetId}
+              version={version}
+            />
+          ))}
+        </section>
       )}
 
       {canExport && data.versions.length > 0 && (

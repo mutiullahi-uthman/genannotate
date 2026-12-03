@@ -13,14 +13,14 @@ export const themeOptions = [
   {
     id: "srhin-light",
     label: "SRHIN Light",
-    description: "River blue and muted moss",
+    description: "Research blue and active green",
     mode: "light",
     group: "SRHIN",
   },
   {
     id: "srhin-dark",
     label: "SRHIN Dark",
-    description: "Soft blue and lichen on pine",
+    description: "Blue and green on slate",
     mode: "dark",
     group: "SRHIN",
   },
@@ -77,24 +77,22 @@ function getSnapshot(): ThemeId {
     return "srhin-dark";
   }
 
-  return window.matchMedia("(prefers-color-scheme: dark)").matches
-    ? "srhin-dark"
-    : "srhin-light";
-}
-
-function getServerSnapshot(): ThemeId {
   return "srhin-light";
 }
 
+function getServerSnapshot(): ThemeId {
+  if (typeof window === "undefined") {
+    return "srhin-light";
+  }
+  return getSnapshot();
+}
+
 function subscribe(onChange: () => void) {
-  const media = window.matchMedia("(prefers-color-scheme: dark)");
   window.addEventListener("storage", onChange);
   window.addEventListener(THEME_EVENT, onChange);
-  media.addEventListener("change", onChange);
   return () => {
     window.removeEventListener("storage", onChange);
     window.removeEventListener(THEME_EVENT, onChange);
-    media.removeEventListener("change", onChange);
   };
 }
 

@@ -1,5 +1,8 @@
 from datetime import timedelta
 
+import google.auth
+from google.auth.credentials import Signing
+from google.auth.transport.requests import Request
 from google.cloud import storage
 from google.cloud.exceptions import NotFound
 
@@ -11,8 +14,37 @@ class BlobStorageService:
     DOWNLOAD_URL_TTL = timedelta(minutes=5)
 
     def __init__(self):
-        self.client = storage.Client()
+        self.credentials, _ = google.auth.default(
+            scopes=["https://www.googleapis.com/auth/cloud-platform"],
+        )
+        self.client = storage.Client(
+            project=settings.FIREBASE_PROJECT_ID,
+            credentials=self.credentials,
+        )
         self.bucket = self.client.bucket(settings.GCS_BUCKET_NAME)
+
+    def _signing_options(self) -> dict[str, str]:
+        if isinstance(self.credentials, Signing):
+            return {}
+
+        service_account_email = settings.GCS_SIGNING_SERVICE_ACCOUNT
+        if not service_account_email:
+            raise ValueError(
+                "GCS_SIGNING_SERVICE_ACCOUNT must be set when using "
+                "Application Default Credentials to create signed URLs."
+            )
+
+        if not self.credentials.valid:
+            self.credentials.refresh(Request())
+
+        access_token = self.credentials.token
+        if not access_token:
+            raise RuntimeError("Google credentials did not provide an access token.")
+
+        return {
+            "service_account_email": service_account_email,
+            "access_token": access_token,
+        }
 
     def create_signed_upload_url(
         self,
@@ -25,6 +57,7 @@ class BlobStorageService:
             method="PUT",
             content_type=content_type,
             query_parameters={"ifGenerationMatch": "0"},
+            **self._signing_options(),
         )
 
     def verify_uploaded_file(
@@ -58,6 +91,7 @@ class BlobStorageService:
             expiration=self.DOWNLOAD_URL_TTL,
             method="GET",
             response_disposition=f'attachment; filename="{download_filename}"',
+            **self._signing_options(),
         )
 
     def delete_file(self, object_key: str) -> None:

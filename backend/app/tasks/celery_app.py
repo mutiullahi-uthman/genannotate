@@ -2,7 +2,10 @@ from celery import Celery
 from celery.schedules import crontab
 
 from app.core.config import settings
+from app.core.telemetry import initialize_telemetry
 
+
+initialize_telemetry()
 
 celery_app = Celery(
     "genannotate",

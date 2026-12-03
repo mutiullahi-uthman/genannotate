@@ -121,15 +121,16 @@ class AssignmentService:
                 status_code=422,
                 detail="Record IDs must be unique.",
             )
-        records = [
-            self.repository.get_record(record_id)
-            for record_id in record_ids
-        ]
-        if any(record is None for record in records):
+        records_by_id = {
+            record.id: record
+            for record in self.repository.get_records(record_ids)
+        }
+        if any(record_id not in records_by_id for record_id in record_ids):
             raise HTTPException(
                 status_code=404,
                 detail="One or more records were not found.",
             )
+        records = [records_by_id[record_id] for record_id in record_ids]
 
         assignments = []
         for record in records:
@@ -162,6 +163,58 @@ class AssignmentService:
 
         self.db.commit()
         return assignments
+
+    def unassign_records(
+        self,
+        record_ids,
+        unassigned_by_id,
+    ):
+        if len(set(record_ids)) != len(record_ids):
+            raise HTTPException(
+                status_code=422,
+                detail="Record IDs must be unique.",
+            )
+        records_by_id = {
+            record.id: record
+            for record in self.repository.get_records(record_ids)
+        }
+        if any(record_id not in records_by_id for record_id in record_ids):
+            raise HTTPException(
+                status_code=404,
+                detail="One or more records were not found.",
+            )
+        records = [records_by_id[record_id] for record_id in record_ids]
+        if any(record.assignee_id is None for record in records):
+            raise HTTPException(
+                status_code=409,
+                detail="One or more records are already unassigned.",
+            )
+
+        for record in records:
+            previous_assignee = record.assignee_id
+            previous_state = record.state
+            record.assignee_id = None
+            record.state = RecordState.UNASSIGNED
+            record.locked_by_id = None
+            record.locked_until = None
+            self.audit_service.log(
+                actor_id=unassigned_by_id,
+                entity_type=AuditEntity.RECORD,
+                entity_id=record.id,
+                action=AuditAction.UPDATE,
+                before_value={
+                    "assignee_id": str(previous_assignee),
+                    "state": previous_state.value,
+                },
+                after_value={
+                    "assignee_id": None,
+                    "state": RecordState.UNASSIGNED.value,
+                },
+                commit=False,
+            )
+
+        self.db.commit()
+        return records
 
     def bulk_assign(
         self,
@@ -253,15 +306,16 @@ class AssignmentService:
                 detail="Record IDs must be unique.",
             )
         result = []
-        records = [
-            self.repository.get_record(record_id)
-            for record_id in record_ids
-        ]
-        if any(record is None for record in records):
+        records_by_id = {
+            record.id: record
+            for record in self.repository.get_records(record_ids)
+        }
+        if any(record_id not in records_by_id for record_id in record_ids):
             raise HTTPException(
                 status_code=404,
                 detail="One or more records were not found.",
             )
+        records = [records_by_id[record_id] for record_id in record_ids]
 
         for record in records:
             previous_assignee = record.assignee_id

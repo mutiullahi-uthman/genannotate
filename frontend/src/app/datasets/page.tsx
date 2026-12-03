@@ -2,15 +2,16 @@
 
 import DatasetCard from "@/components/datasets/DatasetCard";
 import CreateDatasetDialog from "@/components/datasets/CreateDatasetDialog";
+import DatasetLoadError from "@/components/datasets/DatasetLoadError";
 
 import { useDatasets } from "@/hooks/useDatasets";
 import { PageSkeleton } from "@/components/ui/Skeleton";
 import { useAuth } from "@/providers/AuthProvider";
 
 export default function DatasetsPage() {
-  const { data, isLoading, isError } =
+  const { data, isLoading, isError, error, refetch } =
     useDatasets();
-  const { profile } = useAuth();
+  const { profile, activeProject } = useAuth();
   const canCreateDataset =
     profile?.role === "ADMIN" ||
     profile?.role === "SUPERVISOR" ||
@@ -22,9 +23,11 @@ export default function DatasetsPage() {
 
   if (isError || !data) {
     return (
-      <p role="alert" className="text-red-700 dark:text-red-300">
-        Datasets could not be loaded.
-      </p>
+      <DatasetLoadError
+        error={error}
+        resource="list"
+        onRetry={() => void refetch()}
+      />
     );
   }
 
@@ -40,14 +43,25 @@ export default function DatasetsPage() {
         {canCreateDataset && <CreateDatasetDialog />}
       </header>
 
-      <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
-        {data.map((dataset) => (
-          <DatasetCard
-            key={dataset.id}
-            dataset={dataset}
-          />
-        ))}
-      </div>
+      {data.length === 0 ? (
+        <section className="surface-card space-y-2 p-6 text-center sm:p-9">
+          <h2 className="text-lg font-semibold">No datasets in this project yet</h2>
+          <p className="mx-auto max-w-xl text-sm leading-6 text-slate-600 dark:text-slate-300">
+            {canCreateDataset
+              ? "Create a dataset to begin organizing records and annotation work."
+              : `No datasets are available in ${activeProject?.name ?? "this project"}. Ask a project supervisor or administrator to create a dataset or confirm that you have access.`}
+          </p>
+        </section>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+          {data.map((dataset) => (
+            <DatasetCard
+              key={dataset.id}
+              dataset={dataset}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

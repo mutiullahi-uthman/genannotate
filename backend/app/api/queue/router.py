@@ -6,6 +6,11 @@ from sqlalchemy.orm import Session
 from app.core.auth import get_current_user
 
 from app.database.session import get_db
+from app.core.project_context import get_active_project_membership
+from app.models.project import ProjectMembership
+from app.services.guideline_service import (
+    require_current_guideline_acknowledgement,
+)
 
 from app.services.queue_service import (
     QueueService,
@@ -24,11 +29,15 @@ def get_queue(
     current_user=Depends(
         get_current_user
     ),
+    membership: ProjectMembership = Depends(
+        get_active_project_membership
+    ),
 ):
     service = QueueService(db)
 
     return service.get_my_queue(
-        current_user.id
+        current_user.id,
+        membership.project_id,
     )
     
 # GET /queue/next
@@ -38,11 +47,20 @@ def get_next_record(
     current_user=Depends(
         get_current_user
     ),
+    membership: ProjectMembership = Depends(
+        get_active_project_membership
+    ),
 ):
+    require_current_guideline_acknowledgement(
+        db,
+        membership.project_id,
+        current_user.id,
+    )
     service = QueueService(db)
 
     return service.get_next_record(
-        current_user.id
+        current_user.id,
+        membership.project_id,
     )
     
 # GET /queue/stats
@@ -52,11 +70,15 @@ def get_queue_stats(
     current_user=Depends(
         get_current_user
     ),
+    membership: ProjectMembership = Depends(
+        get_active_project_membership
+    ),
 ):
     service = QueueService(db)
 
     return service.get_queue_stats(
-        current_user.id
+        current_user.id,
+        membership.project_id,
     )
     
 # GET /queue/start/<record_id>
@@ -69,10 +91,19 @@ def start_annotation(
     current_user=Depends(
         get_current_user
     ),
+    membership: ProjectMembership = Depends(
+        get_active_project_membership
+    ),
 ):
+    require_current_guideline_acknowledgement(
+        db,
+        membership.project_id,
+        current_user.id,
+    )
     service = QueueService(db)
 
     return service.start_annotation(
         record_id=record_id,
         user_id=current_user.id,
+        project_id=membership.project_id,
     )            

@@ -4,10 +4,6 @@ export type QueueRecord = {
   id: string;
   record_id: string;
   language: string;
-  instrument: string;
-  item_id: string;
-  item_text: string | null;
-  transcript: string;
   state: string;
 };
 
@@ -33,10 +29,15 @@ export async function getQueueStats() {
   return response.data;
 }
 
-export async function getNextRecord() {
-  const response = await api.get(
-    "/queue/next"
-  );
+export async function getNextRecord(): Promise<QueueRecord | null> {
+  const response = await api.get<QueueRecord | null>("/queue/next");
 
+  return response.data;
+}
+
+export async function startAnnotation(recordId: string) {
+  const response = await api.post<QueueRecord | null>(
+    `/queue/start/${recordId}`,
+  );
   return response.data;
 }

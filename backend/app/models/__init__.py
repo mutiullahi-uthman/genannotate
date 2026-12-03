@@ -7,6 +7,10 @@ from app.models.dataset_file import DatasetFile
 from app.models.dataset_version import DatasetVersion
 from app.models.export import Export
 from app.models.project import Project, ProjectMembership
+from app.models.project_guideline import (
+    GuidelineAcknowledgement,
+    ProjectGuideline,
+)
 from app.models.record import Record
 from app.models.review import Review
 from app.models.user import User
@@ -21,6 +25,8 @@ __all__ = [
     "DatasetVersion",
     "Project",
     "ProjectMembership",
+    "ProjectGuideline",
+    "GuidelineAcknowledgement",
     "ImportJob",
     "Record",
     "Annotation",

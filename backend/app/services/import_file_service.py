@@ -2,8 +2,19 @@ import csv
 import json
 from dataclasses import dataclass
 from io import BytesIO, StringIO
+from itertools import chain
 from pathlib import Path
 from zipfile import BadZipFile
+
+
+XLSX_HEADER_SEARCH_ROWS = 10
+XLSX_REQUIRED_HEADERS = {
+    "record_id",
+    "language",
+    "instrument",
+    "item_id",
+    "transcript",
+}
 
 
 class ImportFileError(ValueError):
@@ -179,12 +190,32 @@ def _parse_xlsx(contents: bytes) -> ParsedImportFile:
     try:
         worksheet = workbook.active
         rows_iterator = worksheet.iter_rows(values_only=True)
-        header = next(rows_iterator, None)
-        if header is None:
+        leading_rows = []
+        for _, row in zip(
+            range(XLSX_HEADER_SEARCH_ROWS),
+            rows_iterator,
+        ):
+            leading_rows.append(row)
+
+        if not leading_rows:
             raise ImportFileError(
                 "XLSX file must contain a header row."
             )
 
+        header_index = next(
+            (
+                index
+                for index, row in enumerate(leading_rows)
+                if XLSX_REQUIRED_HEADERS.issubset(
+                    {
+                        _normalize_column(value)
+                        for value in row
+                    }
+                )
+            ),
+            0,
+        )
+        header = leading_rows[header_index]
         header_values = list(header)
         while header_values and _is_blank(header_values[-1]):
             header_values.pop()
@@ -192,14 +223,16 @@ def _parse_xlsx(contents: bytes) -> ParsedImportFile:
             raise ImportFileError(
                 "XLSX file must contain a header row."
             )
+        if _is_blank(header_values[0]):
+            header_values[0] = "index"
 
         columns = _normalize_columns(header_values)
         rows = []
         row_numbers = []
 
         for row_number, values in enumerate(
-            rows_iterator,
-            start=2,
+            chain(leading_rows[header_index + 1:], rows_iterator),
+            start=header_index + 2,
         ):
             if all(_is_blank(value) for value in values):
                 continue

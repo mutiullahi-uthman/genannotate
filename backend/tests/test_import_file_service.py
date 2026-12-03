@@ -121,6 +121,127 @@ class ImportFileParsingTests(unittest.TestCase):
         self.assertEqual(parsed.rows[0]["transcript"], "Hello")
         self.assertEqual(parsed.row_numbers, (2,))
 
+    @unittest.skipUnless(
+        importlib.util.find_spec("openpyxl"),
+        "openpyxl is installed in the backend image",
+    )
+    def test_parses_genscore_annotation_workbook(self):
+        from openpyxl import Workbook
+
+        from app.services.validation_service import ValidationService
+
+        workbook = Workbook()
+        worksheet = workbook.active
+        worksheet.append(
+            [
+                None,
+                "CONTEXT",
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                "CLINICAL-SEMANTIC",
+                None,
+                None,
+                "CULTURAL",
+                None,
+                "SAFETY",
+                None,
+                "META",
+                None,
+                None,
+                "REVIEW (supervisor)",
+                None,
+            ]
+        )
+        for start, end in (
+            ("B1", "H1"),
+            ("I1", "K1"),
+            ("L1", "M1"),
+            ("N1", "O1"),
+            ("P1", "R1"),
+            ("S1", "T1"),
+        ):
+            worksheet.merge_cells(f"{start}:{end}")
+        worksheet.append(
+            [
+                None,
+                "record_id",
+                "language",
+                "instrument",
+                "item_id",
+                "item_text",
+                "verified_transcript",
+                "audio",
+                "clinical_construct",
+                "evidence_span",
+                "frequency_category",
+                "cultural_idiom_of_distress_present",
+                "contextual_interpretation",
+                "risk_level",
+                "escalation_required",
+                "annotator_id",
+                "annotator_confidence",
+                "annotator_notes",
+                "review_decision",
+                "reviewer_note",
+            ]
+        )
+        worksheet.append(
+            [
+                0,
+                "SIM-PID-PHQ-01",
+                "Nigerian Pidgin",
+                "PHQ",
+                "PHQ-1",
+                "How often have you had little interest or pleasure?",
+                "I no dey enjoy anything again, even the things wey I like before.",
+                "play",
+                "Anhedonia",
+                "I no dey enjoy anything again",
+                2,
+                None,
+                None,
+                None,
+                "No",
+                "ann-1",
+                4,
+                None,
+                None,
+                None,
+            ]
+        )
+
+        output = BytesIO()
+        workbook.save(output)
+        workbook.close()
+
+        parsed = parse_import_file("records.xlsx", output.getvalue())
+        validation = ValidationService().validate_parsed_file(parsed)
+
+        self.assertEqual(validation.errors, ())
+        self.assertEqual(len(parsed.rows), 1)
+        self.assertEqual(parsed.row_numbers, (3,))
+        self.assertEqual(parsed.rows[0]["index"], 0)
+        self.assertEqual(
+            parsed.rows[0]["record_id"],
+            "SIM-PID-PHQ-01",
+        )
+        self.assertEqual(
+            parsed.rows[0]["transcript"],
+            "I no dey enjoy anything again, even the things wey I like before.",
+        )
+        self.assertEqual(
+            parsed.rows[0]["item_text"],
+            "How often have you had little interest or pleasure?",
+        )
+        self.assertEqual(
+            parsed.rows[0]["clinical_construct"],
+            "Anhedonia",
+        )
+
 
 @unittest.skipUnless(
     importlib.util.find_spec("sqlalchemy"),

@@ -27,3 +27,4 @@ __pycache__/
 /frontend/out/
 /frontend/coverage/
 *.tsbuildinfo
+node_modules

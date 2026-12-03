@@ -17,6 +17,22 @@ export type DatasetVersion = {
   version_number: number;
   label: string;
   imported_at: string;
+  codebook_id: string | null;
+  annotation_config: AnnotationConfiguration;
+};
+
+export type AnnotationOption = {
+  value: string;
+  label: string;
+  guidance: string | null;
+  requires_note: boolean;
+  requires_review: boolean;
+};
+
+export type AnnotationConfiguration = {
+  frequency_options: AnnotationOption[];
+  cultural_flag_options: AnnotationOption[];
+  risk_options: AnnotationOption[];
 };
 
 export async function getDatasets() {
@@ -46,5 +62,24 @@ export async function createDataset(
     payload
   );
 
+  return response.data;
+}
+
+export async function updateDatasetVersionAnnotationConfig({
+  datasetId,
+  versionId,
+  ...payload
+}: {
+  datasetId: string;
+  versionId: string;
+  codebook_id: string | null;
+  frequency_options: AnnotationOption[];
+  cultural_flag_options: AnnotationOption[];
+  risk_options: AnnotationOption[];
+}) {
+  const response = await api.put<DatasetVersion>(
+    `/datasets/${datasetId}/versions/${versionId}/annotation-config`,
+    payload,
+  );
   return response.data;
 }

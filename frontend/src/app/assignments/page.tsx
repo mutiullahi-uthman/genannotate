@@ -9,8 +9,10 @@ import { useDatasets } from "@/hooks/useDatasets";
 import {
   assignSelectedRecords,
   distributeRecords,
+  getAssignedRecords,
   getProjectAnnotators,
   getUnassignedRecords,
+  unassignSelectedRecords,
 } from "@/services/assignments";
 import type { Dataset } from "@/services/datasets";
 
@@ -22,6 +24,7 @@ export default function AssignmentsPage() {
   const [datasetId, setDatasetId] = useState("");
   const [versionId, setVersionId] = useState("");
   const [selectedRecordIds, setSelectedRecordIds] = useState<string[]>([]);
+  const [selectedAssignedRecordIds, setSelectedAssignedRecordIds] = useState<string[]>([]);
   const [manualAssigneeId, setManualAssigneeId] = useState("");
   const [balancedAssigneeIds, setBalancedAssigneeIds] =
     useState<string[] | null>(null);
@@ -61,15 +64,34 @@ export default function AssignmentsPage() {
     }),
     enabled: Boolean(activeDatasetId && activeVersionId),
   });
+  const assignedRecordsQuery = useQuery({
+    queryKey: ["assigned-records", activeDatasetId, activeVersionId],
+    queryFn: () => getAssignedRecords({
+      datasetId: activeDatasetId,
+      versionId: activeVersionId,
+    }),
+    enabled: Boolean(activeDatasetId && activeVersionId),
+  });
   const records = recordsQuery.data ?? [];
+  const assignedRecords = assignedRecordsQuery.data ?? [];
   const recordIdSet = new Set(records.map((record) => record.id));
   const visibleSelectedIds = selectedRecordIds.filter((id) => recordIdSet.has(id));
+  const assignedRecordIdSet = new Set(assignedRecords.map((record) => record.id));
+  const visibleSelectedAssignedIds = selectedAssignedRecordIds.filter((id) =>
+    assignedRecordIdSet.has(id),
+  );
 
   const refreshRecords = async () => {
-    await queryClient.invalidateQueries({
-      queryKey: ["unassigned-records", activeDatasetId, activeVersionId],
-    });
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: ["unassigned-records", activeDatasetId, activeVersionId],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["assigned-records", activeDatasetId, activeVersionId],
+      }),
+    ]);
     setSelectedRecordIds([]);
+    setSelectedAssignedRecordIds([]);
   };
   const manualMutation = useMutation({
     mutationFn: assignSelectedRecords,
@@ -85,9 +107,24 @@ export default function AssignmentsPage() {
       await refreshRecords();
     },
   });
+  const unassignMutation = useMutation({
+    mutationFn: unassignSelectedRecords,
+    onSuccess: async ({ unassigned_count }) => {
+      toast.success(`${unassigned_count} record${unassigned_count === 1 ? "" : "s"} unassigned.`);
+      await refreshRecords();
+    },
+  });
 
   function toggleRecord(recordId: string) {
     setSelectedRecordIds((current) =>
+      current.includes(recordId)
+        ? current.filter((id) => id !== recordId)
+        : [...current, recordId],
+    );
+  }
+
+  function toggleAssignedRecord(recordId: string) {
+    setSelectedAssignedRecordIds((current) =>
       current.includes(recordId)
         ? current.filter((id) => id !== recordId)
         : [...current, recordId],
@@ -124,6 +161,7 @@ export default function AssignmentsPage() {
                 setDatasetId(event.target.value);
                 setVersionId("");
                 setSelectedRecordIds([]);
+                setSelectedAssignedRecordIds([]);
               }}
               className="min-h-11 w-full rounded-lg border border-border bg-surface px-3"
             >
@@ -139,6 +177,7 @@ export default function AssignmentsPage() {
               onChange={(event) => {
                 setVersionId(event.target.value);
                 setSelectedRecordIds([]);
+                setSelectedAssignedRecordIds([]);
               }}
               disabled={!versions.length}
               className="min-h-11 w-full rounded-lg border border-border bg-surface px-3"
@@ -148,6 +187,94 @@ export default function AssignmentsPage() {
               ))}
             </select>
           </label>
+        </section>
+
+        <section className="surface-card space-y-4 p-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 className="text-lg font-semibold">Assigned records</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Unassign selected records to return them to the unassigned pool. Existing record data, annotations, and assignment history are kept.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={!visibleSelectedAssignedIds.length || unassignMutation.isPending}
+              onClick={() => {
+                if (window.confirm(
+                  `Unassign ${visibleSelectedAssignedIds.length} selected record${visibleSelectedAssignedIds.length === 1 ? "" : "s"}? Record data, annotations, and assignment history will be kept.`,
+                )) {
+                  unassignMutation.mutate(visibleSelectedAssignedIds);
+                }
+              }}
+              className="button-secondary"
+            >
+              {unassignMutation.isPending
+                ? "Unassigning…"
+                : `Unassign ${visibleSelectedAssignedIds.length} selected`}
+            </button>
+          </div>
+          {assignedRecordsQuery.isLoading ? (
+            <p className="py-5 text-sm text-slate-500">Loading assigned records…</p>
+          ) : assignedRecordsQuery.isError ? (
+            <p role="alert" className="py-5 text-sm text-red-700 dark:text-red-300">
+              Assigned records could not be loaded.
+            </p>
+          ) : assignedRecords.length === 0 ? (
+            <p className="py-5 text-sm text-slate-500">
+              No assigned records in this dataset version.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[52rem] text-left text-sm">
+                <thead className="border-b border-border text-xs uppercase text-slate-500">
+                  <tr>
+                    <th className="w-12 py-3">
+                      <input
+                        type="checkbox"
+                        aria-label="Select all assigned records"
+                        checked={assignedRecords.every((record) =>
+                          selectedAssignedRecordIds.includes(record.id),
+                        )}
+                        onChange={(event) => setSelectedAssignedRecordIds(
+                          event.target.checked
+                            ? assignedRecords.map((record) => record.id)
+                            : [],
+                        )}
+                      />
+                    </th>
+                    <th className="py-3">Record</th>
+                    <th className="py-3">Assignee</th>
+                    <th className="py-3">Status</th>
+                    <th className="py-3">Language</th>
+                    <th className="py-3">Instrument</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {assignedRecords.map((record) => (
+                    <tr key={record.id}>
+                      <td className="py-3">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select assigned record ${record.record_id}`}
+                          checked={selectedAssignedRecordIds.includes(record.id)}
+                          onChange={() => toggleAssignedRecord(record.id)}
+                        />
+                      </td>
+                      <td className="py-3 font-medium">{record.record_id}</td>
+                      <td className="py-3">
+                        {annotators.find((annotator) => annotator.id === record.assignee_id)?.full_name
+                          ?? "Unknown annotator"}
+                      </td>
+                      <td className="py-3">{record.state.replaceAll("_", " ")}</td>
+                      <td className="py-3">{record.language}</td>
+                      <td className="py-3">{record.instrument}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
 
         <section className="surface-card space-y-4 p-5">

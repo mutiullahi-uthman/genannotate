@@ -1,5 +1,3 @@
-from sqlalchemy import func
-
 from app.core.logging import logger
 from app.tasks.celery_app import celery_app
 
@@ -140,16 +138,29 @@ def process_import_job(
             )
 
         latest_version = (
-            db.query(func.max(DatasetVersion.version_number))
+            db.query(DatasetVersion)
             .filter(DatasetVersion.dataset_id == job.dataset_id)
-            .scalar()
+            .order_by(DatasetVersion.version_number.desc())
+            .first()
         )
-        version_number = (latest_version or 0) + 1
+        version_number = (
+            latest_version.version_number if latest_version else 0
+        ) + 1
         dataset_version = DatasetVersion(
             dataset_id=job.dataset_id,
             version_number=version_number,
             label=f"v{version_number}",
             imported_by_id=dataset_file.uploaded_by_id,
+            codebook_id=(
+                latest_version.codebook_id
+                if latest_version
+                else dataset.codebook_id
+            ),
+            annotation_config=(
+                latest_version.annotation_config.copy()
+                if latest_version
+                else {}
+            ),
         )
         db.add(dataset_version)
         db.flush()

@@ -55,40 +55,40 @@ class ReportingService:
         return query.scalar()
 
     def dashboard_summary(self, start_date=None, end_date=None):
-        total_records = self._record_count(start_date, end_date)
-        assigned_records = self._record_count(
+        query = self.db.query(
+            Record.state,
+            func.count(Record.id).label("count"),
+        )
+        conditions = self._date_conditions(
+            Record,
             start_date,
             end_date,
-            RecordState.ASSIGNED,
         )
-        in_progress_records = self._record_count(
-            start_date,
-            end_date,
-            RecordState.IN_PROGRESS,
-        )
-        submitted_records = self._record_count(
-            start_date,
-            end_date,
-            RecordState.SUBMITTED,
-        )
-        approved_records = self._record_count(
-            start_date,
-            end_date,
-            RecordState.APPROVED,
-        )
-        flagged_records = self._record_count(
-            start_date,
-            end_date,
-            RecordState.FLAGGED,
-        )
+        if conditions:
+            query = query.filter(*conditions)
+
+        results = query.group_by(Record.state).all()
+        counts = {
+            (
+                row.state.value
+                if isinstance(row.state, RecordState)
+                else row.state
+            ): row.count
+            for row in results
+        }
+        workflow = [
+            {"state": state.value, "count": counts.get(state.value, 0)}
+            for state in RecordState
+        ]
 
         return {
-            "total_records": total_records,
-            "assigned_records": assigned_records,
-            "in_progress_records": in_progress_records,
-            "submitted_records": submitted_records,
-            "approved_records": approved_records,
-            "flagged_records": flagged_records,
+            "total_records": sum(counts.values()),
+            "assigned_records": counts.get(RecordState.ASSIGNED.value, 0),
+            "in_progress_records": counts.get(RecordState.IN_PROGRESS.value, 0),
+            "submitted_records": counts.get(RecordState.SUBMITTED.value, 0),
+            "approved_records": counts.get(RecordState.APPROVED.value, 0),
+            "flagged_records": counts.get(RecordState.FLAGGED.value, 0),
+            "record_workflow": workflow,
         }
 
     def annotator_productivity(self, start_date=None, end_date=None):

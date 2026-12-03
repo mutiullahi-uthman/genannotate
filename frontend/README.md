@@ -21,6 +21,8 @@ credentials.
 
 Firebase Google sign-in creates a local annotator profile on first login. An administrator can then assign roles and change account status from **Users**. Administrative API routes enforce permissions on the backend; hiding navigation items is only a usability layer.
 
+Firebase ID tokens normally last an hour. The API accepts each token for at most five minutes after issue, and the frontend refreshes it during active API use before that limit. The app signs out after five minutes without user activity, including when returning to an already-idle session after a restart. API requests also validate Firebase revocation; a rejected token signs the browser out. Sign-out is local to that browser and does not revoke other devices.
+
 ## Features
 
 - The theme toggle follows the system preference until a user chooses light or dark mode; the choice is stored in local storage.

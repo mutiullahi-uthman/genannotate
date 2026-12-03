@@ -3,70 +3,70 @@
 
 :root {
   color-scheme: light;
-  --background: #f3f4ee;
-  --foreground: #29312b;
-  --surface: #fafbf7;
-  --surface-muted: #eef0e9;
-  --border: #d9ded5;
-  --brand: #486f79;
-  --brand-strong: #365d68;
+  --background: #f8fbff;
+  --foreground: #152437;
+  --surface: #ffffff;
+  --surface-muted: #f2f7fc;
+  --border: #dfe8f1;
+  --brand: #2362ad;
+  --brand-strong: #174f91;
   --brand-button-text: #ffffff;
-  --brand-soft: #e3ecec;
-  --brand-faint: #eff3f1;
-  --accent: #6c7f54;
+  --brand-soft: #eaf2ff;
+  --brand-faint: #f5f8ff;
+  --accent: #147a45;
   --accent-button-text: #ffffff;
-  --accent-soft: #e9eee2;
+  --accent-soft: #e2f6e9;
 }
 
 :root.dark {
   color-scheme: dark;
-  --background: #171e1a;
-  --foreground: #e3e7df;
-  --surface: #202923;
-  --surface-muted: #28332b;
-  --border: #3b473d;
-  --brand: #86aeb7;
-  --brand-strong: #a4c0c5;
-  --brand-button-text: #17211e;
-  --brand-soft: #2c3e3d;
-  --brand-faint: #263634;
-  --accent: #a6b285;
-  --accent-button-text: #20251a;
-  --accent-soft: #343c2c;
+  --background: #111a24;
+  --foreground: #e7eff8;
+  --surface: #1a2633;
+  --surface-muted: #233243;
+  --border: #334356;
+  --brand: #8ab7f0;
+  --brand-strong: #a7c8f4;
+  --brand-button-text: #13243b;
+  --brand-soft: #243950;
+  --brand-faint: #1d2b3b;
+  --accent: #62d98e;
+  --accent-button-text: #10271a;
+  --accent-soft: #19482e;
 }
 
 :root[data-theme="srhin-light"] {
   color-scheme: light;
-  --background: #f3f4ee;
-  --foreground: #29312b;
-  --surface: #fafbf7;
-  --surface-muted: #eef0e9;
-  --border: #d9ded5;
-  --brand: #486f79;
-  --brand-strong: #365d68;
+  --background: #f8fbff;
+  --foreground: #152437;
+  --surface: #ffffff;
+  --surface-muted: #f2f7fc;
+  --border: #dfe8f1;
+  --brand: #2362ad;
+  --brand-strong: #174f91;
   --brand-button-text: #ffffff;
-  --brand-soft: #e3ecec;
-  --brand-faint: #eff3f1;
-  --accent: #6c7f54;
+  --brand-soft: #eaf2ff;
+  --brand-faint: #f5f8ff;
+  --accent: #147a45;
   --accent-button-text: #ffffff;
-  --accent-soft: #e9eee2;
+  --accent-soft: #e2f6e9;
 }
 
 :root[data-theme="srhin-dark"] {
   color-scheme: dark;
-  --background: #171e1a;
-  --foreground: #e3e7df;
-  --surface: #202923;
-  --surface-muted: #28332b;
-  --border: #3b473d;
-  --brand: #86aeb7;
-  --brand-strong: #a4c0c5;
-  --brand-button-text: #17211e;
-  --brand-soft: #2c3e3d;
-  --brand-faint: #263634;
-  --accent: #a6b285;
-  --accent-button-text: #20251a;
-  --accent-soft: #343c2c;
+  --background: #111a24;
+  --foreground: #e7eff8;
+  --surface: #1a2633;
+  --surface-muted: #233243;
+  --border: #334356;
+  --brand: #8ab7f0;
+  --brand-strong: #a7c8f4;
+  --brand-button-text: #13243b;
+  --brand-soft: #243950;
+  --brand-faint: #1d2b3b;
+  --accent: #62d98e;
+  --accent-button-text: #10271a;
+  --accent-soft: #19482e;
 }
 
 :root[data-theme="midnight"] {
@@ -176,6 +176,37 @@ textarea {
   -webkit-tap-highlight-color: transparent;
 }
 
+button:not(:disabled),
+a[href],
+summary,
+select:not(:disabled) {
+  cursor: pointer;
+}
+
+.skeleton-shimmer {
+  background-color: var(--surface-muted);
+  background-image: linear-gradient(
+    100deg,
+    transparent 20%,
+    color-mix(in srgb, var(--brand) 13%, transparent) 45%,
+    transparent 70%
+  );
+  background-size: 220% 100%;
+  animation: skeleton-shimmer 1.5s ease-in-out infinite;
+}
+
+@keyframes skeleton-shimmer {
+  to {
+    background-position-x: -220%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer {
+    animation: none;
+  }
+}
+
 .page-header {
   margin-bottom: 1.75rem;
 }
@@ -204,6 +235,20 @@ textarea {
   border-radius: 1rem;
   background: var(--surface);
   box-shadow: 0 1px 2px rgb(15 23 42 / 0.035);
+}
+
+.dashboard-hero {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
+  border-radius: 1.5rem;
+  background: linear-gradient(
+    115deg,
+    var(--brand-soft),
+    var(--accent-soft)
+  );
+  color: var(--foreground);
+  box-shadow: 0 16px 40px rgb(21 36 55 / 0.06);
 }
 
 .button-primary {

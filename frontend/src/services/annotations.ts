@@ -2,18 +2,14 @@ import { api } from "./api";
 
 export type AnnotationPayload = {
   record_id: string;
-  construct: string;
-  evidence_span: string;
-  frequency:
-    | "DAILY"
-    | "SEVERAL_DAYS"
-    | "MORE_THAN_HALF_THE_DAYS"
-    | "NEARLY_EVERY_DAY"
-    | "NOT_STATED"
-    | "NOT_APPLICABLE";
-  cultural_flag?: "NONE" | "PRESENT" | "NEEDS_REVIEW";
+  construct?: string | null;
+  evidence_span?: string | null;
+  evidence_start?: number | null;
+  evidence_end?: number | null;
+  frequency?: string | null;
+  cultural_flag?: string | null;
   cultural_note?: string | null;
-  risk_level: "NONE" | "NEEDS_REVIEW" | "HIGH";
+  risk_level?: string | null;
   risk_rationale?: string | null;
 };
 
@@ -25,8 +21,15 @@ export type AnnotationResponse = AnnotationPayload & {
   updated_at: string;
 };
 
+export type AnnotationSubmitPayload = AnnotationPayload & {
+  construct: string;
+  evidence_span: string;
+  frequency: string;
+  risk_level: string;
+};
+
 export async function saveDraft(
-  payload: AnnotationPayload
+  payload: AnnotationPayload,
 ) {
   const response = await api.post<AnnotationResponse>(
     "/annotations/draft",
@@ -37,12 +40,27 @@ export async function saveDraft(
 }
 
 export async function submitAnnotation(
-  payload: AnnotationPayload
+  payload: AnnotationSubmitPayload,
 ) {
   const response = await api.post<AnnotationResponse>(
     "/annotations/submit",
     payload
   );
 
+  return response.data;
+}
+
+export async function getAnnotation(recordId: string) {
+  const response = await api.get<AnnotationResponse | null>(
+    `/annotations/${recordId}`,
+  );
+  return response.data;
+}
+
+export async function flagRecord(recordId: string, reason: string) {
+  const response = await api.post<{ status: string }>("/annotations/flag", {
+    record_id: recordId,
+    reason,
+  });
   return response.data;
 }

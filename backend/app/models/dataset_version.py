@@ -2,6 +2,7 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import DateTime, ForeignKey, Integer, String, UniqueConstraint, func
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import BaseModel, ProjectScopedMixin
@@ -30,5 +31,19 @@ class DatasetVersion(ProjectScopedMixin, BaseModel):
         nullable=False,
         server_default=func.now(),
     )
+    codebook_id = mapped_column(
+        ForeignKey("codebooks.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    annotation_config: Mapped[dict] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=lambda: {
+            "frequency_options": [],
+            "cultural_flag_options": [],
+            "risk_options": [],
+        },
+    )
 
     dataset = relationship("Dataset", back_populates="versions")
+    codebook = relationship("Codebook")

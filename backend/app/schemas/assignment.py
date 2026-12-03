@@ -3,7 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from app.core.enums import AssignmentType
+from app.core.enums import AssignmentType, RecordState
 
 
 class AssignmentCreate(BaseModel):
@@ -23,6 +23,10 @@ class ManualBulkAssignmentCreate(BaseModel):
     assignee_id: UUID
 
 
+class BulkUnassignmentRequest(BaseModel):
+    record_ids: list[UUID] = Field(min_length=1, max_length=5000)
+
+
 class AssignmentCandidateResponse(BaseModel):
     id: UUID
     record_id: str
@@ -32,6 +36,11 @@ class AssignmentCandidateResponse(BaseModel):
     item_text: str | None
 
     model_config = {"from_attributes": True}
+
+
+class AssignedRecordResponse(AssignmentCandidateResponse):
+    assignee_id: UUID
+    state: RecordState
 
 
 class AnnotatorResponse(BaseModel):

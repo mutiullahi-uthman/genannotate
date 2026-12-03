@@ -10,7 +10,11 @@ from app.models.user import User
 
 
 def get_active_project_membership(
-    project_id: UUID | None = Header(default=None, alias="X-Project-ID"),
+    project_id: UUID | None = Header(
+        default=None,
+        alias="X-Project-ID",
+        description="Active project UUID required for project-scoped operations.",
+    ),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> ProjectMembership:

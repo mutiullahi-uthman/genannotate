@@ -6,8 +6,10 @@ import { themeOptions, useTheme } from "@/providers/ThemeProvider";
 
 export default function ThemeToggle({
   compact = false,
+  placement = "top",
 }: {
   compact?: boolean;
+  placement?: "top" | "bottom";
 }) {
   const { theme, setTheme } = useTheme();
   const detailsRef = useRef<HTMLDetailsElement>(null);
@@ -37,7 +39,9 @@ export default function ThemeToggle({
         )}
       </summary>
       <div
-        className={`absolute bottom-full z-[60] mb-2 w-[min(18rem,calc(100vw-2rem))] rounded-2xl border border-border bg-surface p-2 shadow-xl shadow-black/10 ${
+        className={`absolute z-[60] w-[min(18rem,calc(100vw-2rem))] rounded-2xl border border-border bg-surface p-2 shadow-xl shadow-black/10 ${
+          placement === "top" ? "bottom-full mb-2" : "top-full mt-2"
+        } ${
           compact ? "right-0" : "left-0"
         }`}
       >
@@ -76,9 +80,9 @@ export default function ThemeToggle({
                         aria-hidden="true"
                         className={`size-3 shrink-0 rounded-full ring-2 ring-offset-2 ring-offset-[var(--surface)] ${
                           option.id === "srhin-light"
-                            ? "bg-[#486f79] ring-[#d9ded5]"
+                            ? "bg-[#2362ad] ring-[#147a45]"
                             : option.id === "srhin-dark"
-                              ? "bg-[#86aeb7] ring-[#a6b285]"
+                              ? "bg-[#8ab7f0] ring-[#62d98e]"
                               : option.id === "midnight"
                                 ? "bg-[#c3a97b] ring-[#a1ae7c]"
                                 : "bg-[#9bb18a] ring-[#b1aa76]"

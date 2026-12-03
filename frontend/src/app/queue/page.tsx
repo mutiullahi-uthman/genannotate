@@ -2,9 +2,11 @@
 
 import QueueStats from "@/components/queue/QueueStats";
 import QueueTable from "@/components/queue/QueueTable";
+import GuidelineAcknowledgementPanel from "@/components/guidelines/GuidelineAcknowledgementPanel";
 
 import { useQueue } from "@/hooks/useQueue";
 import { useQueueStats } from "@/hooks/useQueueStats";
+import { useProjectGuidelines } from "@/hooks/useProjectGuidelines";
 import { PageSkeleton } from "@/components/ui/Skeleton";
 
 export default function QueuePage() {
@@ -13,6 +15,8 @@ export default function QueuePage() {
 
   const stats =
     useQueueStats();
+  const guidelines =
+    useProjectGuidelines();
 
   if (
     queue.isLoading ||
@@ -37,6 +41,10 @@ export default function QueuePage() {
           Your assigned records and annotation progress, all in one place.
         </p>
       </header>
+
+      {guidelines.data && (
+        <GuidelineAcknowledgementPanel guidelines={guidelines.data} />
+      )}
 
       <QueueStats
         stats={stats.data}

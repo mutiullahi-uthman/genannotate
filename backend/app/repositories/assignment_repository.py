@@ -32,6 +32,16 @@ class AssignmentRepository:
             .first()
         )
 
+    def get_records(
+        self,
+        record_ids: list[UUID],
+    ) -> list[Record]:
+        return (
+            self.db.query(Record)
+            .filter(Record.id.in_(record_ids))
+            .all()
+        )
+
     def get_unassigned_records(
         self,
         dataset_id: UUID,

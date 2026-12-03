@@ -23,9 +23,11 @@ from app.repositories.assignment_repository import (
 
 from app.schemas.assignment import (
     AssignmentCreate,
+    AssignedRecordResponse,
     AnnotatorResponse,
     AssignmentCandidateResponse,
     BulkAssignmentCreate,
+    BulkUnassignmentRequest,
     ManualBulkAssignmentCreate,
     ReassignmentRequest,
     AssignmentResponse,
@@ -78,6 +80,44 @@ def list_unassigned_records(
         .all()
     )
     return records
+
+
+@router.get(
+    "/assigned",
+    response_model=list[AssignedRecordResponse],
+    dependencies=[Depends(require_permission(Permission.RECORD_ASSIGN))],
+)
+def list_assigned_records(
+    dataset_id: UUID,
+    dataset_version_id: UUID,
+    limit: int = Query(default=5000, ge=1, le=5000),
+    db: Session = Depends(get_db),
+):
+    version = (
+        db.query(DatasetVersion)
+        .filter(
+            DatasetVersion.id == dataset_version_id,
+            DatasetVersion.dataset_id == dataset_id,
+        )
+        .first()
+    )
+    if version is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Dataset version not found",
+        )
+
+    return (
+        db.query(Record)
+        .filter(
+            Record.dataset_id == dataset_id,
+            Record.dataset_version_id == dataset_version_id,
+            Record.assignee_id.is_not(None),
+        )
+        .order_by(Record.created_at.asc())
+        .limit(limit)
+        .all()
+    )
 
 
 @router.get(
@@ -146,7 +186,28 @@ def manual_bulk_assign(
         assigned_by_id=current_user.id,
     )
     return {"assigned_count": len(assignments)}
-    
+
+
+@router.post(
+    "/unassign-bulk",
+    dependencies=[Depends(require_permission(Permission.RECORD_ASSIGN))],
+)
+def bulk_unassign(
+    payload: BulkUnassignmentRequest,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    service = AssignmentService(
+        AssignmentRepository(db),
+        db,
+    )
+    records = service.unassign_records(
+        record_ids=payload.record_ids,
+        unassigned_by_id=current_user.id,
+    )
+    return {"unassigned_count": len(records)}
+
+
 # Bulk assign records to multiple assignees
 @router.post(
     "/bulk",
