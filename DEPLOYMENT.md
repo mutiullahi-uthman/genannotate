@@ -8,7 +8,8 @@ This repository prepares the application pipeline, not the Google Cloud infrastr
 
 1. Import this GitHub repository into Vercel.
 2. Set the project **Root Directory** to `frontend` and the production branch to `main`.
-3. Configure the following Production environment variables. Add Preview variables separately if Preview deployments should call a test backend.
+3. In the project **Settings → Domains**, add `genannotate.gencurate.com` and follow Vercel's verification instructions.
+4. Configure the following Production environment variables. Add Preview variables separately if Preview deployments should call a test backend.
    - `NEXT_PUBLIC_API_URL`: Cloud Run API origin only, without `/api/v1` (for example `https://api.example.org`).
    - `NEXT_PUBLIC_FIREBASE_API_KEY`
    - `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`
@@ -17,9 +18,25 @@ This repository prepares the application pipeline, not the Google Cloud infrastr
    - `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`
    - `NEXT_PUBLIC_FIREBASE_APP_ID`
    - Optionally, `NEXT_PUBLIC_SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_RELEASE`.
-4. Add the production frontend domain to Firebase Authentication's authorized domains and to the backend's `FRONTEND_ORIGINS`.
+5. Add `genannotate.gencurate.com` to Firebase Authentication's authorized domains. The backend deploy workflow allows it through `FRONTEND_ORIGINS`.
 
-Vercel builds and deploys commits to `main` and creates Preview deployments for pull requests. The `Frontend CI` workflow independently runs ESLint and a production build. Preview domains must be explicitly permitted by the backend and the GCS bucket CORS policy before using them against a backend.
+Vercel builds and deploys commits to `main` and creates Preview deployments for pull requests. The `Frontend CI` workflow independently runs ESLint and a production build. Preview domains must be added to the backend deploy workflow's `FRONTEND_ORIGINS` allow-list and the GCS bucket CORS policy before using them against a backend.
+
+### Bluehost DNS for `genannotate.gencurate.com`
+
+Keep Bluehost as the DNS provider; do not change the domain's nameservers just to connect this subdomain. In Vercel **Project Settings → Domains**, add `genannotate.gencurate.com` and copy the CNAME target Vercel displays for this project. The target is project-specific, so use that value rather than a generic Vercel hostname.
+
+In Bluehost's DNS Zone Editor, create a `CNAME` record with:
+
+- **Host/Name:** `genannotate`
+- **Target/Points to:** the exact CNAME target shown by Vercel
+- **TTL:** leave the default
+
+Remove any conflicting `A`, `AAAA`, or `CNAME` record for the `genannotate` host. Do not remove unrelated records (such as MX records). If Vercel asks you to verify domain ownership, add its requested TXT record in Bluehost as well. Wait for DNS propagation, then confirm Vercel reports the domain as configured and its HTTPS certificate as valid. The existing `genannotate-5epd.vercel.app` URL remains available.
+
+The backend deploy workflow sets `FRONTEND_ORIGINS` to `["https://genannotate.gencurate.com","https://genannotate-5epd.vercel.app"]` and verifies the Vercel CORS preflight response. The bucket CORS configuration in `backend/gcs-cors.json` includes both origins; apply it to the private bucket with the command in the repository setup guide. The Firebase authorized-domains list should also include both hostnames.
+
+See Vercel's [custom domain setup guide](https://vercel.com/docs/domains/working-with-domains/add-a-domain) for the current verification and DNS status.
 
 ## Google Cloud resources
 

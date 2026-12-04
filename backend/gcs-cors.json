@@ -3,7 +3,8 @@
     "origin": [
       "http://localhost:3000",
       "http://127.0.0.1:3000",
-      "https://app.example.org"
+      "https://genannotate.gencurate.com",
+      "https://genannotate-5epd.vercel.app"
     ],
     "method": ["PUT", "GET"],
     "responseHeader": ["Content-Type", "ETag"],

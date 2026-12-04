@@ -146,6 +146,7 @@ jobs:
             --region "$GCP_REGION" \
             --image "$IMAGE_URI" \
             --port 8000 \
+            --update-env-vars='^@^FRONTEND_ORIGINS=["https://genannotate.gencurate.com","https://genannotate-5epd.vercel.app"]' \
             --allow-unauthenticated \
             --quiet
 
@@ -155,11 +156,28 @@ jobs:
             --project "$GCP_PROJECT_ID" \
             --region "$GCP_REGION" \
             --format='value(status.url)')"
-          curl --fail --silent --show-error --retry 12 --retry-delay 5 \
-            --retry-connrefused "${api_url}/api/v1/health"
+          health_response="$(curl --fail --silent --show-error --retry 12 --retry-delay 5 \
+            --retry-connrefused "${api_url}/api/v1/health")"
+          if [[ "$health_response" != '{"status":"ok"}' ]]; then
+            echo "::error::Cloud Run health endpoint did not return the expected API health response."
+            exit 1
+          fi
           curl --fail --silent --show-error "${api_url}/openapi.json" \
             | jq -e '.paths["/api/v1/assignments/assigned"] and .paths["/api/v1/assignments/unassign-bulk"]' \
             > /dev/null
+          curl --fail --silent --show-error --request OPTIONS \
+            "${api_url}/api/v1/auth/sync-user" \
+            --header "Origin: https://genannotate-5epd.vercel.app" \
+            --header "Access-Control-Request-Method: POST" \
+            --header "Access-Control-Request-Headers: authorization,content-type" \
+            --dump-header "$RUNNER_TEMP/cors-headers.txt" \
+            --output /dev/null
+          if ! grep --ignore-case --extended-regexp --quiet \
+            '^access-control-allow-origin:[[:space:]]*https://genannotate-5epd\.vercel\.app\r?$' \
+            "$RUNNER_TEMP/cors-headers.txt"; then
+            echo "::error::Cloud Run did not allow the Vercel production origin in its CORS preflight response."
+            exit 1
+          fi
 
       - name: Deploy Celery worker to Compute Engine
         run: |
