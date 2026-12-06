@@ -124,6 +124,22 @@ jobs:
           docker build --tag "$image" ./backend
           docker push "$image"
 
+      - name: Start Redis on the worker VM
+        run: |
+          gcloud compute scp \
+            --project "$GCP_PROJECT_ID" \
+            --zone "$GCP_GCE_WORKER_ZONE" \
+            --tunnel-through-iap \
+            --quiet \
+            backend/deploy/deploy-redis.sh \
+            "${GCP_GCE_WORKER_INSTANCE}:/tmp/genannotate-deploy-redis.sh"
+          gcloud compute ssh "$GCP_GCE_WORKER_INSTANCE" \
+            --project "$GCP_PROJECT_ID" \
+            --zone "$GCP_GCE_WORKER_ZONE" \
+            --tunnel-through-iap \
+            --quiet \
+            --command="sudo bash /tmp/genannotate-deploy-redis.sh && rm -f /tmp/genannotate-deploy-redis.sh"
+
       - name: Run database migrations
         run: |
           gcloud run jobs update "$GCP_CLOUD_RUN_MIGRATION_JOB" \

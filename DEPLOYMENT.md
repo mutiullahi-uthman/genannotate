@@ -44,11 +44,34 @@ Create these resources in the same project, and configure networking between the
 
 - An Artifact Registry Docker repository in `GCP_ARTIFACT_REGISTRY_LOCATION`.
 - A Cloud Run API service and a Cloud Run Job for migrations. The deploy workflow updates the job image and runs `alembic upgrade head` before deploying the API.
-- A Cloud SQL for PostgreSQL instance and Memorystore for Redis.
+- A Cloud SQL for PostgreSQL instance.
 - A Compute Engine VM for the Celery worker. Install Docker and the Google Cloud CLI, enable OS Login, and allow IAP TCP forwarding. The VM service account needs Artifact Registry Reader access to pull the image.
 - A private Cloud Storage bucket for dataset files and exports. Configure its CORS policy for the Vercel production domain using `backend/gcs-cors.json`.
 
 Configure the Cloud Run service and migration job with the backend environment variables from `backend/.env.example`, using Secret Manager references for credentials. The migration job must have the database connection available. The Cloud Run service must be able to reach Cloud SQL and Redis (for example, through Direct VPC egress or a Serverless VPC Access connector). Give the runtime identities only the required database, Secret Manager, and bucket permissions. The identity configured by `GCS_SIGNING_SERVICE_ACCOUNT` also needs to allow the runtime identity to sign blobs.
+
+### Low-cost Redis on the worker VM
+
+The backend deployment runs Redis as a separate Docker container on the existing worker VM; it does not provision Memorystore. The first deployment requires the VM to have Docker installed and this root-readable configuration file:
+
+`/etc/genannotate/redis.env`
+
+```dotenv
+REDIS_INTERNAL_IP=YOUR_VM_STATIC_INTERNAL_IP
+REDIS_PASSWORD=YOUR_LONG_URL_SAFE_PASSWORD
+```
+
+Reserve a static internal IP for the worker VM so Cloud Run's Redis URLs remain stable. Create the file as root and restrict it to root (`chmod 600`). The workflow starts Redis before running migrations. Redis stores its data in `/var/lib/genannotate/redis` and listens only on the VM's internal IP. The workflow leaves the Redis container running while replacing the Celery worker.
+
+Set `REDIS_URL`, `CELERY_BROKER_URL`, and `CELERY_RESULT_BACKEND` in the worker's `/etc/genannotate/worker.env` and in both the Cloud Run API service and migration job. Store the Cloud Run values as Secret Manager secrets and grant the respective runtime service accounts access:
+
+```text
+REDIS_URL=redis://:<PASSWORD>@<VM_INTERNAL_IP>:6379/0
+CELERY_BROKER_URL=redis://:<PASSWORD>@<VM_INTERNAL_IP>:6379/1
+CELERY_RESULT_BACKEND=redis://:<PASSWORD>@<VM_INTERNAL_IP>:6379/2
+```
+
+Replace the placeholders with the same password and IP from `redis.env`; use a URL-safe password or percent-encode special characters. Configure both Cloud Run resources for Direct VPC egress using the worker VM's VPC and a subnet in `europe-west1`, with egress set to private ranges only. Add a VPC firewall ingress rule allowing TCP `6379` from that Cloud Run subnet to the worker VM only. Do not expose Redis through a public IP or public firewall rule. Direct VPC egress avoids a continuously running Serverless VPC Access connector, but network traffic can still incur charges.
 
 Cloud Run is configured to listen on port `8000`, matching the current backend Docker image. The API must accept unauthenticated requests at the Cloud Run IAM layer because application requests are authenticated with Firebase tokens by FastAPI.
 
@@ -73,9 +96,26 @@ Add these repository **Actions variables** under **Settings → Secrets and vari
 | `GCP_WORKLOAD_IDENTITY_PROVIDER` | Full Workload Identity Provider resource name |
 | `GCP_DEPLOY_SERVICE_ACCOUNT` | GitHub deployer service-account email |
 
+For a copyable checklist, create one GitHub Actions variable for each line below. Replace every `REPLACE_WITH_...` value with the matching value from your Google Cloud resources. The project ID, Cloud Run region, and API service name below match the Cloud Run URL currently used by this project; verify them in Google Cloud if those resources have changed.
+
+```dotenv
+GCP_PROJECT_ID=ornate-spring-478316-k7
+GCP_REGION=europe-west1
+GCP_ARTIFACT_REGISTRY_LOCATION=REPLACE_WITH_ARTIFACT_REGISTRY_LOCATION
+GCP_ARTIFACT_REGISTRY_REPOSITORY=REPLACE_WITH_ARTIFACT_REGISTRY_REPOSITORY
+GCP_CLOUD_RUN_API_SERVICE=genannotate-git
+GCP_CLOUD_RUN_MIGRATION_JOB=REPLACE_WITH_CLOUD_RUN_MIGRATION_JOB_NAME
+GCP_GCE_WORKER_INSTANCE=REPLACE_WITH_WORKER_VM_NAME
+GCP_GCE_WORKER_ZONE=REPLACE_WITH_WORKER_VM_ZONE
+GCP_WORKLOAD_IDENTITY_PROVIDER=projects/REPLACE_WITH_PROJECT_NUMBER/locations/global/workloadIdentityPools/REPLACE_WITH_POOL_ID/providers/REPLACE_WITH_PROVIDER_ID
+GCP_DEPLOY_SERVICE_ACCOUNT=REPLACE_WITH_DEPLOYER_SERVICE_ACCOUNT_EMAIL
+```
+
+In GitHub, add them under **Settings → Secrets and variables → Actions → Variables**. Use the text before `=` as the variable name and the text after `=` as its value. Do not add the `REPLACE_WITH_...` placeholders unchanged.
+
 Use Workload Identity Federation; do not create or store a service-account JSON key in GitHub. Restrict the provider condition to this repository and `refs/heads/main`. Grant the deployer service account Artifact Registry Writer, Cloud Run Admin, permission to act as the Cloud Run runtime service account, Compute OS Admin Login, and IAP Tunnel Resource Accessor. Enable the required IAM Credentials, Artifact Registry, Cloud Run, Compute Engine, and IAP APIs.
 
-The deployer uses IAP and OS Login to copy `backend/deploy/deploy-worker.sh` to the VM and restart the worker with the image built for that commit. The deploy workflow runs only on pushes to `main` (or manual dispatch from `main`); pull requests run backend tests without Google Cloud credentials.
+The deployer uses IAP and OS Login to copy `backend/deploy/deploy-redis.sh` and `backend/deploy/deploy-worker.sh` to the VM. The Redis script runs before migrations and starts a persistent Redis container if it is not already running; the worker script then replaces only the Celery worker container. The deploy workflow runs only on pushes to `main` (or manual dispatch from `main`); pull requests run backend tests without Google Cloud credentials.
 
 ## Deployment sequence
 
