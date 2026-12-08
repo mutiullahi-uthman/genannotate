@@ -188,9 +188,9 @@ jobs:
             --header "Access-Control-Request-Headers: authorization,content-type" \
             --dump-header "$RUNNER_TEMP/cors-headers.txt" \
             --output /dev/null
-          if ! grep --ignore-case --extended-regexp --quiet \
-            '^access-control-allow-origin:[[:space:]]*https://genannotate-5epd\.vercel\.app\r?$' \
-            "$RUNNER_TEMP/cors-headers.txt"; then
+          if ! tr -d '\r' < "$RUNNER_TEMP/cors-headers.txt" \
+            | grep --ignore-case --extended-regexp --quiet \
+              '^access-control-allow-origin:[[:space:]]*https://genannotate-5epd\.vercel\.app$'; then
             echo "::error::Cloud Run did not allow the Vercel production origin in its CORS preflight response."
             exit 1
           fi
