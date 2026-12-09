@@ -7,8 +7,41 @@ import AppShell from "@/components/layout/AppShell";
 import { PageSkeleton } from "@/components/ui/Skeleton";
 
 export const metadata: Metadata = {
-  title: "GenAnnotate",
-  description: "Collaborative annotation workspace",
+  metadataBase: new URL("https://genannotate.gencurate.com"),
+  title: {
+    default: "GenAnnotate | Collaborative Research Annotation",
+    template: "%s | GenAnnotate",
+  },
+  description:
+    "Organize research datasets, collaborate on annotations, and review results in one secure workspace.",
+  applicationName: "GenAnnotate",
+  openGraph: {
+    type: "website",
+    locale: "en_US",
+    siteName: "GenAnnotate",
+    title: "GenAnnotate | Collaborative Research Annotation",
+    description:
+      "Organize research datasets, collaborate on annotations, and review results in one secure workspace.",
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "GenAnnotate, a collaborative research annotation workspace",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "GenAnnotate | Collaborative Research Annotation",
+    description:
+      "Organize research datasets, collaborate on annotations, and review results in one secure workspace.",
+    images: ["/og-image.png"],
+  },
+  robots: {
+    index: false,
+    follow: false,
+  },
 };
 
 export default function RootLayout({
