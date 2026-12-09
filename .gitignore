@@ -16,6 +16,7 @@ credentials.json
 /secrets/
 
 # Python environments and generated files
+/.venv/
 /backend/.venv/
 __pycache__/
 *.py[cod]

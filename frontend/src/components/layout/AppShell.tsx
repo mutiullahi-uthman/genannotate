@@ -113,15 +113,6 @@ export default function AppShell({
           )}
 
           <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
-            <a
-              href="https://app.gencurate.com"
-              aria-label="Back to Gencurate"
-              title="Back to Gencurate"
-              className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-slate-600 transition hover:bg-surface-muted hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:text-slate-300 dark:hover:text-brand-100 sm:px-3"
-            >
-              <ArrowLeft size={16} aria-hidden="true" />
-              <span className="hidden md:inline">Back to Gencurate</span>
-            </a>
             {profile?.role === "ADMIN" && (
               <div className="relative">
                 <button

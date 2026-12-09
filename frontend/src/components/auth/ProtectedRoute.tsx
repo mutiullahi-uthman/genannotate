@@ -1,7 +1,7 @@
 "use client";
 
 import { signOut } from "firebase/auth";
-import { ArrowLeft, Clock3, LogOut, ShieldCheck } from "lucide-react";
+import { Clock3, LogOut, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/providers/AuthProvider";
 import { WorkspaceLoading } from "@/components/ui/Skeleton";
 import { redirect, useRouter } from "next/navigation";
@@ -48,13 +48,6 @@ export default function ProtectedRoute({
           aria-live={error ? "off" : "polite"}
           className="surface-card w-full max-w-xl p-6 sm:p-9"
         >
-          <a
-            href="https://app.gencurate.com"
-            className="mb-6 inline-flex min-h-10 items-center gap-2 rounded-lg text-sm font-medium text-slate-600 transition-colors hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-600 dark:text-slate-300 dark:hover:text-brand-100"
-          >
-            <ArrowLeft size={17} aria-hidden="true" />
-            Back to Gencurate
-          </a>
           <div className="mb-6 grid size-14 place-items-center rounded-2xl bg-accent-50 text-accent-500">
             {error ? (
               <ShieldCheck size={26} aria-hidden="true" />
