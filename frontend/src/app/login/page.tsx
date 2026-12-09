@@ -4,7 +4,7 @@ import {
   GoogleAuthProvider,
   signInWithPopup,
 } from "firebase/auth";
-import { ArrowRight, Leaf, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Leaf, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -77,28 +77,38 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="min-h-screen bg-white text-slate-950">
-      <div className="grid min-h-screen lg:grid-cols-2">
-        <section className="flex min-h-screen flex-col px-6 pb-7 pt-7 sm:px-10 lg:px-14 xl:px-20">
-          <div className="inline-flex w-fit items-center gap-3">
-            <span className="grid size-10 place-items-center rounded-xl bg-blue-700 text-white shadow-sm">
-              <Leaf size={19} aria-hidden="true" />
-            </span>
-            <span className="text-lg font-semibold tracking-tight">
-              <span className="text-blue-700">Gen</span>Annotate
-            </span>
-          </div>
+    <main className="min-h-dvh bg-white text-slate-950">
+      <div className="grid min-h-dvh xl:grid-cols-2">
+        <section className="flex min-h-dvh flex-col px-5 pb-6 pt-5 sm:px-10 sm:pb-7 sm:pt-7 lg:px-12 xl:px-16 2xl:px-20">
+          <header className="flex items-center justify-between gap-4">
+            <div className="inline-flex w-fit items-center gap-3">
+              <span className="grid size-10 place-items-center rounded-xl bg-accent-50 text-accent-500 shadow-sm">
+                <Leaf size={19} aria-hidden="true" />
+              </span>
+              <span className="text-lg font-semibold tracking-tight text-slate-950">
+                <span className="text-accent-500">Gen</span>Annotate
+              </span>
+            </div>
+            <a
+              href="https://app.gencurate.com"
+              aria-label="Back to Gencurate"
+              className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 sm:px-3"
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+              <span>Back to Gencurate</span>
+            </a>
+          </header>
 
-          <div className="mx-auto flex w-full max-w-[430px] flex-1 flex-col justify-center py-14">
-            <div className="mb-8 grid size-14 place-items-center rounded-2xl bg-blue-50 text-blue-700 ring-1 ring-blue-100">
-              <ShieldCheck size={25} aria-hidden="true" />
+          <div className="mx-auto flex w-full max-w-[430px] flex-1 flex-col justify-center py-8 sm:py-12 lg:py-8">
+            <div className="mb-6 grid size-12 place-items-center rounded-2xl bg-blue-50 text-blue-700 ring-1 ring-blue-100 sm:mb-8 sm:size-14">
+              <ShieldCheck size={23} aria-hidden="true" />
             </div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-700">
               Workspace access
             </p>
             <h1
               id="signin-heading"
-              className="mt-3 text-4xl font-semibold tracking-[-0.045em] text-slate-950 sm:text-5xl"
+              className="mt-3 text-[clamp(1.9rem,4vw,3rem)] font-semibold leading-[1.08] tracking-[-0.045em] text-slate-950"
             >
               {firstName ? `Welcome back, ${firstName}` : "Welcome to GenAnnotate"}
             </h1>
@@ -112,7 +122,7 @@ export default function LoginPage() {
               type="button"
               onClick={signIn}
               disabled={isSigningIn}
-              className="mt-9 inline-flex min-h-14 w-full items-center justify-between gap-4 rounded-xl bg-blue-700 px-5 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(29,78,216,0.18)] transition hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-wait disabled:opacity-70"
+              className="mt-7 inline-flex min-h-14 w-full items-center justify-between gap-4 rounded-xl bg-blue-700 px-5 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(29,78,216,0.18)] transition hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-wait disabled:opacity-70 sm:mt-9"
             >
               <span className="inline-flex items-center gap-3">
                 <svg
@@ -181,7 +191,7 @@ export default function LoginPage() {
 
         <aside
           aria-labelledby="brand-message"
-          className="relative hidden min-h-screen overflow-hidden bg-blue-700 text-white lg:flex lg:items-center lg:justify-center lg:px-10 xl:px-16"
+          className="relative hidden min-h-dvh overflow-hidden bg-blue-700 px-6 py-6 text-white xl:flex xl:items-center xl:justify-center 2xl:px-16"
         >
           <svg
             aria-hidden="true"
@@ -233,14 +243,14 @@ export default function LoginPage() {
             </g>
           </svg>
 
-          <div className="relative z-10 w-full max-w-[560px] rounded-[2rem] border border-white/40 bg-white/[0.06] px-8 py-9 shadow-2xl shadow-blue-950/20 backdrop-blur-sm sm:px-12 sm:py-12">
-            <div className="mb-8 flex h-36 items-center justify-center">
-              <div className="absolute grid size-36 place-items-center rounded-full border border-white/20" />
-              <div className="absolute grid size-24 place-items-center rounded-full border border-white/30" />
+          <div className="relative z-10 w-full max-w-[560px] rounded-[1.5rem] border border-white/40 bg-white/[0.06] px-6 py-6 shadow-2xl shadow-blue-950/20 backdrop-blur-sm xl:rounded-[2rem] xl:px-10 xl:py-9 2xl:px-12 2xl:py-10">
+            <div className="relative mb-5 flex h-20 items-center justify-center xl:mb-7 xl:h-24 2xl:h-28">
+              <div className="absolute size-20 rounded-full border border-white/20 xl:size-24 2xl:size-28" />
+              <div className="absolute size-14 rounded-full border border-white/30 xl:size-16 2xl:size-20" />
               <svg
                 aria-hidden="true"
                 viewBox="0 0 160 160"
-                className="relative size-32 text-blue-100"
+                className="relative size-16 text-blue-100 xl:size-20 2xl:size-24"
               >
                 <g
                   fill="none"
@@ -260,7 +270,7 @@ export default function LoginPage() {
             </p>
             <h2
               id="brand-message"
-              className="mt-5 text-4xl font-semibold leading-[1.08] tracking-[-0.04em] sm:text-5xl xl:text-6xl"
+              className="mt-3 text-3xl font-semibold leading-[1.08] tracking-[-0.04em] xl:mt-4 xl:text-4xl 2xl:text-5xl"
             >
               Research gets
               <br />
@@ -268,11 +278,11 @@ export default function LoginPage() {
               <br />
               <span className="text-blue-200">work is shared.</span>
             </h2>
-            <p className="mt-6 max-w-md text-base leading-7 text-blue-50/90">
+            <p className="mt-4 max-w-md text-sm leading-6 text-blue-50/90 xl:mt-5 xl:text-base xl:leading-7">
               Keep your data organized, your annotations thoughtful, and your
               review process connected.
             </p>
-            <div className="mt-9 flex flex-wrap gap-2">
+            <div className="mt-6 flex flex-wrap gap-2 xl:mt-7">
               {["Organize", "Annotate", "Review"].map((item) => (
                 <span
                   key={item}

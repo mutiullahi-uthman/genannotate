@@ -128,7 +128,9 @@ export default function Sidebar({
           <span className="grid size-9 place-items-center rounded-xl bg-accent-50 text-accent-500">
             <Leaf size={18} aria-hidden="true" />
           </span>
-          <span className="text-base">GenAnnotate</span>
+          <span className="text-base text-slate-950 dark:text-white">
+            <span className="text-accent-500">Gen</span>Annotate
+          </span>
         </Link>
         <button
           type="button"
