@@ -115,7 +115,7 @@ export default function Sidebar({
   return (
     <aside
       id="main-sidebar"
-      className={`fixed inset-y-0 left-0 z-50 flex w-72 max-w-[calc(100vw-2rem)] flex-col border-r border-border bg-surface p-4 shadow-2xl transition-transform duration-300 lg:sticky lg:top-16 lg:h-[calc(100vh-4rem)] lg:w-24 lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:p-2 lg:shadow-none ${
+      className={`fixed inset-y-0 left-0 z-50 flex w-72 max-w-[calc(100vw-2rem)] flex-col border-r border-border bg-surface p-4 shadow-2xl transition-transform duration-300 lg:sticky lg:top-16 lg:h-[calc(100vh-4rem)] lg:w-28 lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:p-2 lg:shadow-none ${
         mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
       }`}
     >
@@ -168,7 +168,7 @@ export default function Sidebar({
           Made for careful work
         </p>
         <p className="mt-2 text-sm leading-5 text-slate-600 dark:text-slate-300">
-          A steady place to organize research and annotation.
+          One workspace for research data, annotation, and review.
         </p>
       </div>
 
@@ -199,7 +199,7 @@ export default function Sidebar({
                         href={link.href}
                         onClick={onClose}
                         aria-current={active ? "page" : undefined}
-                        className={`group flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition lg:min-h-[4.25rem] lg:flex-col lg:justify-center lg:gap-1 lg:px-1 lg:py-2 lg:text-[10px] lg:leading-tight ${
+                        className={`group flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition lg:min-h-[4.5rem] lg:flex-col lg:justify-center lg:gap-1 lg:px-1 lg:py-2 lg:text-[11px] lg:leading-tight ${
                           active
                             ? "bg-accent-50 text-accent-500 ring-1 ring-inset ring-accent-500/30 dark:bg-accent-500/20 dark:text-accent-500 dark:ring-accent-500/50"
                             : "text-slate-600 hover:bg-accent-50 hover:text-accent-500 dark:text-slate-300 dark:hover:bg-accent-500/10 dark:hover:text-accent-500"
@@ -244,7 +244,7 @@ export default function Sidebar({
         <button
           type="button"
           onClick={handleSignOut}
-          className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white lg:flex-col lg:justify-center lg:gap-1 lg:px-1 lg:py-2 lg:text-[10px]"
+          className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white lg:flex-col lg:justify-center lg:gap-1 lg:px-1 lg:py-2 lg:text-[11px]"
         >
           <LogOut size={18} aria-hidden="true" className="text-slate-400" />
           <span className="lg:text-center">Sign out</span>

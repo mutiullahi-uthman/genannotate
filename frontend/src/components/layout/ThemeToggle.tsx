@@ -80,7 +80,7 @@ export default function ThemeToggle({
                         aria-hidden="true"
                         className={`size-3 shrink-0 rounded-full ring-2 ring-offset-2 ring-offset-[var(--surface)] ${
                           option.id === "srhin-light"
-                            ? "bg-[#2362ad] ring-[#147a45]"
+                            ? "bg-[#2362ad] ring-[#16804a]"
                             : option.id === "srhin-dark"
                               ? "bg-[#8ab7f0] ring-[#62d98e]"
                               : option.id === "midnight"

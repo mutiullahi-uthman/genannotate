@@ -103,19 +103,27 @@ export default function LoginPage() {
             <div className="mb-6 grid size-12 place-items-center rounded-2xl bg-blue-50 text-blue-700 ring-1 ring-blue-100 sm:mb-8 sm:size-14">
               <ShieldCheck size={23} aria-hidden="true" />
             </div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-700">
-              Workspace access
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent-500">
+              Research workspace
             </p>
             <h1
               id="signin-heading"
               className="mt-3 text-[clamp(1.9rem,4vw,3rem)] font-semibold leading-[1.08] tracking-[-0.045em] text-slate-950"
             >
-              {firstName ? `Welcome back, ${firstName}` : "Welcome to GenAnnotate"}
+              {firstName ? (
+                <>
+                  Welcome back, <span className="text-accent-500">{firstName}</span>
+                </>
+              ) : (
+                <>
+                  Welcome to <span className="text-accent-500">Gen</span>Annotate
+                </>
+              )}
             </h1>
             <p className="mt-4 max-w-sm text-base leading-7 text-slate-600">
               {firstName
-                ? "Sign in to your GenAnnotate workspace and pick up where your team left off."
-                : "Sign in with Google to get started with your research workspace."}
+                ? "Sign in to your workspace and continue where your team left off."
+                : "Sign in with Google to organize research, annotate records, and review work with your team."}
             </p>
 
             <button
@@ -158,9 +166,9 @@ export default function LoginPage() {
                   First time here?
                 </p>
                 <p className="mt-1 text-sm leading-6 text-emerald-900">
-                  After you sign in, a project administrator will add you to a
-                  project and assign your role. If you already have access,
-                  continue with the Google account your administrator added.
+                  An administrator can add you to a project and assign your
+                  role after you sign in. If you already have access, use the
+                  Google account linked to your workspace.
                 </p>
               </div>
             )}
@@ -171,15 +179,15 @@ export default function LoginPage() {
               <span className="h-px flex-1 bg-slate-200" />
             </div>
 
-            <p className="mt-6 flex items-start gap-2.5 text-sm leading-6 text-slate-500">
+            <p className="mt-6 flex items-start gap-2.5 text-sm leading-6 text-slate-600">
               <ShieldCheck
                 size={17}
                 aria-hidden="true"
                 className="mt-0.5 shrink-0 text-blue-700"
               />
               {firstName
-                ? " Continue with your Google account to access your team's research workspace."
-                : " After you sign in, your project administrator will assign a role if you haven't already been granted access."}
+                ? "Continue with Google to securely access your research workspace."
+                : "Your account is protected by Google sign-in."}
             </p>
           </div>
 
@@ -191,7 +199,7 @@ export default function LoginPage() {
 
         <aside
           aria-labelledby="brand-message"
-          className="relative hidden min-h-dvh overflow-hidden bg-blue-700 px-6 py-6 text-white xl:flex xl:items-center xl:justify-center 2xl:px-16"
+          className="relative hidden min-h-dvh overflow-hidden bg-gradient-to-br from-green-50 via-white to-blue-50 px-6 py-6 text-slate-950 xl:flex xl:items-center xl:justify-center 2xl:px-16"
         >
           <svg
             aria-hidden="true"
@@ -201,9 +209,9 @@ export default function LoginPage() {
           >
             <defs>
               <linearGradient id="signin-blue" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stopColor="#0b4fb5" />
-                <stop offset="0.55" stopColor="#075fc9" />
-                <stop offset="1" stopColor="#0875d8" />
+                <stop offset="0" stopColor="#f0faf3" />
+                <stop offset="0.55" stopColor="#eef5fc" />
+                <stop offset="1" stopColor="#f5faf7" />
               </linearGradient>
               <pattern
                 id="signin-grid"
@@ -214,14 +222,14 @@ export default function LoginPage() {
                 <path
                   d="M 38 0 L 0 0 0 38"
                   fill="none"
-                  stroke="white"
-                  strokeOpacity="0.08"
+                  stroke="#2362ad"
+                  strokeOpacity="0.06"
                   strokeWidth="1"
                 />
               </pattern>
               <radialGradient id="signin-glow">
-                <stop offset="0" stopColor="#71b9ff" stopOpacity="0.5" />
-                <stop offset="1" stopColor="#71b9ff" stopOpacity="0" />
+                <stop offset="0" stopColor="#16804a" stopOpacity="0.2" />
+                <stop offset="1" stopColor="#16804a" stopOpacity="0" />
               </radialGradient>
             </defs>
             <rect width="760" height="900" fill="url(#signin-blue)" />
@@ -229,8 +237,8 @@ export default function LoginPage() {
             <circle cx="650" cy="105" r="290" fill="url(#signin-glow)" />
             <g
               fill="none"
-              stroke="white"
-              strokeOpacity="0.16"
+              stroke="#2362ad"
+              strokeOpacity="0.1"
               strokeWidth="1.2"
             >
               <path d="M-40 710C130 580 178 836 342 704S561 591 810 700" />
@@ -243,14 +251,14 @@ export default function LoginPage() {
             </g>
           </svg>
 
-          <div className="relative z-10 w-full max-w-[560px] rounded-[1.5rem] border border-white/40 bg-white/[0.06] px-6 py-6 shadow-2xl shadow-blue-950/20 backdrop-blur-sm xl:rounded-[2rem] xl:px-10 xl:py-9 2xl:px-12 2xl:py-10">
+          <div className="relative z-10 w-full max-w-[560px] rounded-[1.5rem] border border-white/80 bg-white/75 px-6 py-6 shadow-xl shadow-slate-900/5 backdrop-blur-sm xl:rounded-[2rem] xl:px-10 xl:py-9 2xl:px-12 2xl:py-10">
             <div className="relative mb-5 flex h-20 items-center justify-center xl:mb-7 xl:h-24 2xl:h-28">
-              <div className="absolute size-20 rounded-full border border-white/20 xl:size-24 2xl:size-28" />
-              <div className="absolute size-14 rounded-full border border-white/30 xl:size-16 2xl:size-20" />
+              <div className="absolute size-20 rounded-full border border-accent-500/15 xl:size-24 2xl:size-28" />
+              <div className="absolute size-14 rounded-full border border-accent-500/25 xl:size-16 2xl:size-20" />
               <svg
                 aria-hidden="true"
                 viewBox="0 0 160 160"
-                className="relative size-16 text-blue-100 xl:size-20 2xl:size-24"
+                className="relative size-16 text-accent-500 xl:size-20 2xl:size-24"
               >
                 <g
                   fill="none"
@@ -261,11 +269,11 @@ export default function LoginPage() {
                   <path d="M80 10v140M10 80h140M30.5 30.5l99 99M129.5 30.5l-99 99" />
                   <path d="M65 13l15 67 15-67M147 65L80 80l67 15M95 147L80 80l-15 67M13 95l67-15-67-15" />
                 </g>
-                <circle cx="80" cy="80" r="4" fill="white" />
+                <circle cx="80" cy="80" r="4" fill="currentColor" />
               </svg>
             </div>
 
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-blue-100">
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-accent-500">
               GenAnnotate workspace
             </p>
             <h2
@@ -276,17 +284,17 @@ export default function LoginPage() {
               <br />
               clearer when
               <br />
-              <span className="text-blue-200">work is shared.</span>
+              <span className="text-accent-500">work is shared.</span>
             </h2>
-            <p className="mt-4 max-w-md text-sm leading-6 text-blue-50/90 xl:mt-5 xl:text-base xl:leading-7">
-              Keep your data organized, your annotations thoughtful, and your
-              review process connected.
+            <p className="mt-4 max-w-md text-sm leading-6 text-slate-600 xl:mt-5 xl:text-base xl:leading-7">
+              Keep datasets organized, make thoughtful annotations, and move
+              every record through review in one connected workspace.
             </p>
             <div className="mt-6 flex flex-wrap gap-2 xl:mt-7">
               {["Organize", "Annotate", "Review"].map((item) => (
                 <span
                   key={item}
-                  className="rounded-full border border-white/30 bg-white/10 px-3.5 py-1.5 text-xs font-medium text-white"
+                  className="rounded-full border border-border bg-white/80 px-3.5 py-1.5 text-xs font-medium text-slate-700"
                 >
                   {item}
                 </span>

@@ -136,10 +136,10 @@ export default function UsersPage() {
   return (
     <RoleGuard roles={["ADMIN"]}>
       <div className="space-y-6">
-        <header>
-          <h1 className="text-3xl font-bold">User management</h1>
-          <p className="mt-2 text-sm text-slate-500">
-            Manage roles and project membership for registered users. Account status applies across projects.
+        <header className="page-header">
+          <h1 className="page-title">User management</h1>
+          <p className="page-description">
+            Manage collaborator roles and project access. Account status applies across all projects.
           </p>
         </header>
         <DataTable

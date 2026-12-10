@@ -80,7 +80,7 @@ export default function AppShell({
             </button>
             <Link
               href="/dashboard"
-              className="flex shrink-0 items-center gap-2 font-semibold tracking-tight"
+              className="flex shrink-0 items-center gap-2 text-base font-semibold tracking-tight sm:text-lg"
             >
               <span className="grid size-9 place-items-center rounded-xl bg-accent-50 text-accent-500">
                 <Leaf size={18} aria-hidden="true" />
@@ -93,7 +93,7 @@ export default function AppShell({
 
           {activeProject && (
             <label className="hidden min-w-0 items-center gap-3 border-l border-border pl-5 md:flex">
-              <span className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
+              <span className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">
                 Project
               </span>
               <select
@@ -220,7 +220,7 @@ export default function AppShell({
               )}
               {children}
             </main>
-            <footer className="hidden border-t border-border px-8 py-4 text-xs text-slate-400 sm:block">
+            <footer className="hidden border-t border-border px-8 py-4 text-xs text-slate-500 dark:text-slate-400 sm:block">
               GenAnnotate <span aria-hidden="true">·</span> Collaborative annotation workspace
             </footer>
           </div>
