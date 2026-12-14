@@ -65,6 +65,10 @@ export async function createDataset(
   return response.data;
 }
 
+export async function deleteDataset(datasetId: string) {
+  await api.delete(`/datasets/${datasetId}`);
+}
+
 export async function updateDatasetVersionAnnotationConfig({
   datasetId,
   versionId,

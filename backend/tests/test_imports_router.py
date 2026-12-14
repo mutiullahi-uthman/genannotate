@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 
-from app.api.imports.router import execute_import
+from app.api.imports.router import delete_import_job, execute_import
 from app.core.enums import ImportJobStatus
 
 
@@ -46,6 +46,49 @@ class ExecuteImportTests(unittest.TestCase):
         self.assertEqual(error.exception.status_code, 400)
         self.db.commit.assert_not_called()
         process_import_job.delay.assert_not_called()
+
+
+class DeleteImportJobTests(unittest.TestCase):
+    def setUp(self):
+        self.job = SimpleNamespace(
+            id=uuid4(),
+            dataset_file_id=uuid4(),
+            status=ImportJobStatus.VALIDATION_FAILED,
+        )
+        self.dataset_file = SimpleNamespace(
+            id=self.job.dataset_file_id,
+            object_key="projects/test/source.csv",
+        )
+        self.db = Mock()
+        self.db.query.return_value.filter.return_value.first.side_effect = [
+            self.job,
+            self.dataset_file,
+        ]
+        self.db.query.return_value.filter.return_value.count.return_value = 0
+
+    def test_deletes_failed_job_and_source_file(self):
+        with patch(
+            "app.api.imports.router.BlobStorageService"
+        ) as storage_service:
+            response = delete_import_job(self.job.id, self.db)
+
+        self.assertEqual(response.status_code, 204)
+        storage_service.return_value.delete_file.assert_called_once_with(
+            self.dataset_file.object_key
+        )
+        self.db.delete.assert_any_call(self.dataset_file)
+        self.db.delete.assert_any_call(self.job)
+        self.db.commit.assert_called_once()
+
+    def test_rejects_completed_job(self):
+        self.job.status = ImportJobStatus.COMPLETED
+
+        with self.assertRaises(HTTPException) as error:
+            delete_import_job(self.job.id, self.db)
+
+        self.assertEqual(error.exception.status_code, 409)
+        self.db.delete.assert_not_called()
+        self.db.commit.assert_not_called()
 
 
 if __name__ == "__main__":

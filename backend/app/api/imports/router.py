@@ -3,6 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import HTTPException
+from fastapi import Response
 from fastapi import status
 
 from sqlalchemy.orm import Session
@@ -18,6 +19,7 @@ from app.models.import_job import ImportJob
 
 from app.core.enums import ImportJobStatus
 
+from app.services.blob_storage_service import BlobStorageService
 from app.services.validation_service import (
     ValidationService,
 )
@@ -257,6 +259,64 @@ def list_dataset_import_jobs(
         }
         for job in jobs
     ]
+
+
+# Delete an incomplete or unsuccessful import job and its source file.
+@router.delete(
+    "/{job_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(get_current_user)],
+)
+def delete_import_job(
+    job_id: UUID,
+    db: Session = Depends(get_db),
+):
+    job = (
+        db.query(ImportJob)
+        .filter(ImportJob.id == job_id)
+        .first()
+    )
+    if job is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Import job not found",
+        )
+    if job.status == ImportJobStatus.COMPLETED:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Delete the dataset to remove a completed import.",
+        )
+    if job.status in {
+        ImportJobStatus.QUEUED,
+        ImportJobStatus.VALIDATING,
+        ImportJobStatus.IMPORTING,
+    }:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Active imports cannot be deleted.",
+        )
+
+    dataset_file = (
+        db.query(DatasetFile)
+        .filter(DatasetFile.id == job.dataset_file_id)
+        .first()
+    )
+    if dataset_file is not None:
+        other_jobs = (
+            db.query(ImportJob)
+            .filter(
+                ImportJob.dataset_file_id == dataset_file.id,
+                ImportJob.id != job.id,
+            )
+            .count()
+        )
+        if not other_jobs:
+            BlobStorageService().delete_file(dataset_file.object_key)
+            db.delete(dataset_file)
+
+    db.delete(job)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 # Get the status of an import job

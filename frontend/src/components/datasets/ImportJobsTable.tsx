@@ -2,15 +2,29 @@ import DataTable, {
   type DataTableColumn,
 } from "@/components/ui/DataTable";
 import { useDatasetImportJobs } from "@/hooks/useDatasetImportJobs";
-import type { ImportJob } from "@/services/imports";
+import { deleteImportJob, type ImportJob } from "@/services/imports";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 export default function ImportJobsTable({
   datasetId,
+  canDelete = false,
 }: {
   datasetId: string;
+  canDelete?: boolean;
 }) {
   const { data: jobs, isLoading, isError } =
     useDatasetImportJobs(datasetId);
+  const queryClient = useQueryClient();
+  const deleteMutation = useMutation({
+    mutationFn: deleteImportJob,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ["imports", datasetId],
+      });
+      toast.success("Import upload deleted.");
+    },
+  });
 
   const columns: DataTableColumn<ImportJob>[] = [
     {
@@ -105,12 +119,50 @@ export default function ImportJobsTable({
     },
   ];
 
+  if (canDelete) {
+    columns.push({
+      key: "actions",
+      header: "Actions",
+      render: (job) => {
+        const canDeleteJob = [
+          "PENDING",
+          "VALIDATION_FAILED",
+          "VALIDATED",
+          "FAILED",
+        ].includes(job.status);
+        if (!canDeleteJob) {
+          return null;
+        }
+
+        return (
+          <button
+            type="button"
+            disabled={deleteMutation.isPending}
+            onClick={() => {
+              if (
+                window.confirm(
+                  "Delete this unsuccessful or incomplete upload and its source file?",
+                )
+              ) {
+                deleteMutation.mutate(job.id);
+              }
+            }}
+            className="button-secondary"
+          >
+            Delete
+          </button>
+        );
+      },
+    });
+  }
+
   return (
     <section className="space-y-3">
       <div>
         <h2 className="text-lg font-semibold">Import jobs</h2>
         <p className="text-sm text-slate-500">
-          Active imports refresh automatically every two seconds.
+          Active imports refresh automatically every two seconds. Failed and
+          incomplete uploads can be deleted here.
         </p>
       </div>
       <DataTable

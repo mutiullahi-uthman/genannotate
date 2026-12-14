@@ -23,3 +23,7 @@ export async function getDatasetImportJobs(datasetId: string) {
   );
   return response.data;
 }
+
+export async function deleteImportJob(jobId: string) {
+  await api.delete(`/imports/${jobId}`);
+}

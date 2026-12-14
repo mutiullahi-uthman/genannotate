@@ -95,7 +95,10 @@ class BlobStorageService:
         )
 
     def delete_file(self, object_key: str) -> None:
-        self.bucket.blob(object_key).delete()
+        try:
+            self.bucket.blob(object_key).delete()
+        except NotFound:
+            pass
 
     def upload_file(
         self,

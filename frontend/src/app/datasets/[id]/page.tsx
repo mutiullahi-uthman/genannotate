@@ -151,7 +151,7 @@ export default function DatasetDetailPage() {
         </section>
       )}
 
-      <ImportJobsTable datasetId={datasetId} />
+      <ImportJobsTable datasetId={datasetId} canDelete={canManageDataset} />
     </div>
   );
 }
