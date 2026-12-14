@@ -161,13 +161,6 @@ app.add_exception_handler(
     _rate_limit_exceeded_handler,
 )
 app.add_middleware(SlowAPIMiddleware)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.FRONTEND_ORIGINS,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
 SUPPORTED_HTTP_METHODS = {
     "GET",
@@ -244,3 +237,12 @@ for project_router in (
     )
 
 app.include_router(api_router)
+
+fastapi_app = app
+app = CORSMiddleware(
+    app=fastapi_app,
+    allow_origins=settings.FRONTEND_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)

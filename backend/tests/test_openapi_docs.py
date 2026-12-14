@@ -2,7 +2,7 @@ import unittest
 
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.main import app, fastapi_app
 
 
 class OpenAPIDocsTests(unittest.TestCase):
@@ -17,12 +17,12 @@ class OpenAPIDocsTests(unittest.TestCase):
 
         schema = schema_response.json()
         self.assertEqual(schema["info"]["title"], "GenAnnotate API")
-        self.assertEqual(schema["info"]["version"], app.version)
+        self.assertEqual(schema["info"]["version"], fastapi_app.version)
         self.assertIn("/api/v1/auth/me", schema["paths"])
         self.assertNotIn("/api/v1/health", schema["paths"])
 
     def test_project_routes_document_bearer_auth_and_project_header(self):
-        schema = app.openapi()
+        schema = fastapi_app.openapi()
         dataset_list = schema["paths"]["/api/v1/datasets"]["get"]
         auth_me = schema["paths"]["/api/v1/auth/me"]["get"]
         security_scheme = schema["components"]["securitySchemes"]["HTTPBearer"]

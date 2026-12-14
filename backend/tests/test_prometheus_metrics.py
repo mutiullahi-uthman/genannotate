@@ -3,7 +3,7 @@ import unittest
 
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.main import app, fastapi_app
 
 
 class PrometheusMetricsTests(unittest.TestCase):
@@ -22,7 +22,7 @@ class PrometheusMetricsTests(unittest.TestCase):
             ),
         )
         self.assertIn("genannotate_http_request_duration_seconds_bucket", response.text)
-        self.assertNotIn("/metrics", app.openapi()["paths"])
+        self.assertNotIn("/metrics", fastapi_app.openapi()["paths"])
 
 
 if __name__ == "__main__":
