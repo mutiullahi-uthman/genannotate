@@ -8,7 +8,13 @@ from sqlalchemy import select
 
 from app.api.imports.router import delete_import_job, execute_import
 from app.core.enums import ImportJobStatus
+from app.models.annotation import Annotation
+from app.models.assignment import Assignment
+from app.models.dataset_file import DatasetFile
+from app.models.dataset_version import DatasetVersion
+from app.models.import_job import ImportJob
 from app.models.record import Record
+from app.models.review import Review
 
 
 class ExecuteImportTests(unittest.TestCase):
@@ -83,12 +89,35 @@ class DeleteImportJobTests(unittest.TestCase):
         query.subquery.return_value = subquery
         return query
 
+    def configure_queries(self, dataset_version=None, annotation=None):
+        def query_for(entity):
+            if entity is ImportJob:
+                return self.query_result(first=self.job)
+            if entity is DatasetVersion:
+                return self.query_result(first=dataset_version)
+            if entity is Record.id:
+                return self.query_result(
+                    subquery=select(Record.id).subquery()
+                )
+            if entity is Annotation.id:
+                return self.query_result(first=annotation)
+            if entity is Review.id:
+                return self.query_result()
+            if entity is DatasetFile:
+                return self.query_result(
+                    first=self.dataset_file,
+                    rows=[],
+                )
+            if entity is ImportJob.id:
+                return self.query_result(count=0)
+            if entity is Assignment or entity is Record:
+                return self.query_result()
+            self.fail(f"Unexpected database query: {entity!r}")
+
+        self.db.query.side_effect = query_for
+
     def test_deletes_failed_job_and_source_file(self):
-        self.db.query.side_effect = [
-            self.query_result(first=self.job),
-            self.query_result(first=self.dataset_file),
-            self.query_result(count=0),
-        ]
+        self.configure_queries()
         with patch(
             "app.api.imports.router.BlobStorageService"
         ) as storage_service:
@@ -104,7 +133,7 @@ class DeleteImportJobTests(unittest.TestCase):
 
     def test_rejects_active_job(self):
         self.job.status = ImportJobStatus.QUEUED
-        self.db.query.side_effect = [self.query_result(first=self.job)]
+        self.configure_queries()
 
         with self.assertRaises(HTTPException) as error:
             delete_import_job(self.job.id, self.db)
@@ -120,19 +149,7 @@ class DeleteImportJobTests(unittest.TestCase):
             id=self.job.dataset_version_id,
             dataset_id=self.job.dataset_id,
         )
-        self.db.query.side_effect = [
-            self.query_result(first=self.job),
-            self.query_result(first=dataset_version),
-            self.query_result(subquery=select(Record.id).subquery()),
-            self.query_result(first=None),
-            self.query_result(first=None),
-            self.query_result(count=0),
-            self.query_result(first=self.dataset_file),
-            self.query_result(rows=[]),
-            self.query_result(count=0),
-            self.query_result(),
-            self.query_result(),
-        ]
+        self.configure_queries(dataset_version=dataset_version)
 
         with patch(
             "app.api.imports.router.BlobStorageService"
@@ -155,12 +172,10 @@ class DeleteImportJobTests(unittest.TestCase):
             dataset_id=self.job.dataset_id,
         )
         annotation = SimpleNamespace(id=uuid4())
-        self.db.query.side_effect = [
-            self.query_result(first=self.job),
-            self.query_result(first=dataset_version),
-            self.query_result(subquery=select(Record.id).subquery()),
-            self.query_result(first=annotation),
-        ]
+        self.configure_queries(
+            dataset_version=dataset_version,
+            annotation=annotation,
+        )
 
         with self.assertRaises(HTTPException) as error:
             delete_import_job(self.job.id, self.db)
