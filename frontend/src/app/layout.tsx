@@ -65,6 +65,11 @@ export default function RootLayout({
         theme = "srhin-light";
       } else if (saved === "dark") {
         theme = "srhin-dark";
+      } else if (
+        window.matchMedia &&
+        window.matchMedia("(prefers-color-scheme: dark)").matches
+      ) {
+        theme = "srhin-dark";
       } else {
         theme = "srhin-light";
       }

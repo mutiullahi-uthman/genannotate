@@ -79,7 +79,9 @@ export default function ThemeToggle({
                       <span
                         aria-hidden="true"
                         className={`size-3 shrink-0 rounded-full ring-2 ring-offset-2 ring-offset-[var(--surface)] ${
-                          option.id === "srhin-light"
+                          option.id === "system"
+                            ? "bg-gradient-to-r from-[#2362ad] to-[#8ab7f0] ring-[#16804a]"
+                            : option.id === "srhin-light"
                             ? "bg-[#2362ad] ring-[#16804a]"
                             : option.id === "srhin-dark"
                               ? "bg-[#8ab7f0] ring-[#62d98e]"

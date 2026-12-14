@@ -11,6 +11,12 @@ import {
 
 export const themeOptions = [
   {
+    id: "system",
+    label: "Device default",
+    description: "Follows your device's light or dark setting",
+    group: "SRHIN",
+  },
+  {
     id: "srhin-light",
     label: "SRHIN Light",
     description: "Research blue and active green",
@@ -41,7 +47,7 @@ export const themeOptions = [
 ] as const;
 
 export type ThemeId = (typeof themeOptions)[number]["id"];
-export type ThemeMode = (typeof themeOptions)[number]["mode"];
+export type ThemeMode = "light" | "dark";
 
 type ThemeContextValue = {
   theme: ThemeId;
@@ -59,13 +65,20 @@ const ThemeContext = createContext<ThemeContextValue>({
 
 const THEME_KEY = "genannotate-theme";
 const THEME_EVENT = "genannotate-theme-change";
+const COLOR_SCHEME_QUERY = "(prefers-color-scheme: dark)";
 
 function isThemeId(value: string | null): value is ThemeId {
   return themeOptions.some((option) => option.id === value);
 }
 
 function getSnapshot(): ThemeId {
-  const savedTheme = window.localStorage.getItem(THEME_KEY);
+  let savedTheme: string | null;
+  try {
+    savedTheme = window.localStorage.getItem(THEME_KEY);
+  } catch {
+    return "system";
+  }
+
   if (isThemeId(savedTheme)) {
     return savedTheme;
   }
@@ -77,14 +90,11 @@ function getSnapshot(): ThemeId {
     return "srhin-dark";
   }
 
-  return "srhin-light";
+  return "system";
 }
 
 function getServerSnapshot(): ThemeId {
-  if (typeof window === "undefined") {
-    return "srhin-light";
-  }
-  return getSnapshot();
+  return "system";
 }
 
 function subscribe(onChange: () => void) {
@@ -94,6 +104,20 @@ function subscribe(onChange: () => void) {
     window.removeEventListener("storage", onChange);
     window.removeEventListener(THEME_EVENT, onChange);
   };
+}
+
+function subscribeToSystemTheme(onChange: () => void) {
+  const mediaQuery = window.matchMedia(COLOR_SCHEME_QUERY);
+  mediaQuery.addEventListener("change", onChange);
+  return () => mediaQuery.removeEventListener("change", onChange);
+}
+
+function getSystemThemeSnapshot(): ThemeMode {
+  return window.matchMedia(COLOR_SCHEME_QUERY).matches ? "dark" : "light";
+}
+
+function getServerSystemThemeSnapshot(): ThemeMode {
+  return "light";
 }
 
 export function ThemeProvider({
@@ -106,15 +130,29 @@ export function ThemeProvider({
     getSnapshot,
     getServerSnapshot,
   );
+  const systemTheme = useSyncExternalStore(
+    subscribeToSystemTheme,
+    getSystemThemeSnapshot,
+    getServerSystemThemeSnapshot,
+  );
   const selectedTheme = themeOptions.find((option) => option.id === theme)!;
+  const resolvedTheme: ThemeMode =
+    theme === "system" || !("mode" in selectedTheme)
+      ? systemTheme
+      : selectedTheme.mode;
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.theme =
+      theme === "system"
+        ? resolvedTheme === "dark"
+          ? "srhin-dark"
+          : "srhin-light"
+        : theme;
     document.documentElement.classList.toggle(
       "dark",
-      selectedTheme.mode === "dark",
+      resolvedTheme === "dark",
     );
-  }, [selectedTheme.mode, theme]);
+  }, [resolvedTheme, theme]);
 
   const setTheme = useCallback((nextTheme: ThemeId) => {
     window.localStorage.setItem(THEME_KEY, nextTheme);
@@ -122,17 +160,17 @@ export function ThemeProvider({
   }, []);
 
   const toggleTheme = useCallback(() => {
-    setTheme(selectedTheme.mode === "dark" ? "srhin-light" : "srhin-dark");
-  }, [selectedTheme.mode, setTheme]);
+    setTheme(resolvedTheme === "dark" ? "srhin-light" : "srhin-dark");
+  }, [resolvedTheme, setTheme]);
 
   const value = useMemo(
     () => ({
       theme,
-      resolvedTheme: selectedTheme.mode,
+      resolvedTheme,
       setTheme,
       toggleTheme,
     }),
-    [selectedTheme.mode, setTheme, theme, toggleTheme],
+    [resolvedTheme, setTheme, theme, toggleTheme],
   );
 
   return (
