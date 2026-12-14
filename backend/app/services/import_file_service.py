@@ -26,6 +26,7 @@ class ParsedImportFile:
     columns: tuple[str, ...]
     rows: list[dict[str, object]]
     row_numbers: tuple[int, ...]
+    header_row_number: int | None = None
 
 
 def parse_import_file(
@@ -41,8 +42,10 @@ def parse_import_file(
     if extension == ".xlsx":
         return _parse_xlsx(contents)
 
+    unsupported_format = extension or "no file extension"
     raise ImportFileError(
-        "Unsupported file type. Use CSV, XLSX, or JSON."
+        f"Unsupported file format '{unsupported_format}'. Choose a .csv, "
+        ".xlsx, or .json file, or export the file to one of those formats."
     )
 
 
@@ -90,16 +93,21 @@ def _parse_csv(contents: bytes) -> ParsedImportFile:
         text = contents.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
         raise ImportFileError(
-            "CSV files must use UTF-8 encoding."
+            "CSV file is not valid UTF-8. Re-save or export it as a "
+            "UTF-8-encoded CSV file."
         ) from exc
 
     reader = csv.DictReader(StringIO(text, newline=""))
     if not reader.fieldnames:
         raise ImportFileError(
-            "CSV file must contain a header row."
+            "CSV file has no header row. Add the column names as the first "
+            "row, then upload it again."
         )
 
-    columns = _normalize_columns(reader.fieldnames)
+    columns = _normalize_columns(
+        reader.fieldnames,
+        header_row_number=1,
+    )
     rows = []
     row_numbers = []
 
@@ -107,7 +115,9 @@ def _parse_csv(contents: bytes) -> ParsedImportFile:
         for row in reader:
             if None in row:
                 raise ImportFileError(
-                    f"Row {reader.line_num} has more values than the header."
+                    f"Row {reader.line_num} has more values than the header. "
+                    "Check for extra delimiters in that row or add the "
+                    "missing column name to header row 1."
                 )
 
             rows.append(
@@ -116,13 +126,15 @@ def _parse_csv(contents: bytes) -> ParsedImportFile:
             row_numbers.append(reader.line_num)
     except csv.Error as exc:
         raise ImportFileError(
-            f"CSV file could not be parsed: {exc}"
+            f"CSV could not be parsed near row {reader.line_num}: {exc}. "
+            "Check the delimiters and quotation marks on that row."
         ) from exc
 
     return ParsedImportFile(
         columns=columns,
         rows=rows,
         row_numbers=tuple(row_numbers),
+        header_row_number=1,
     )
 
 
@@ -131,24 +143,29 @@ def _parse_json(contents: bytes) -> ParsedImportFile:
         data = json.loads(contents.decode("utf-8-sig"))
     except UnicodeDecodeError as exc:
         raise ImportFileError(
-            "JSON files must use UTF-8 encoding."
+            "JSON file is not valid UTF-8. Re-save it with UTF-8 encoding."
         ) from exc
     except json.JSONDecodeError as exc:
         raise ImportFileError(
-            f"Invalid JSON at line {exc.lineno}, column {exc.colno}."
+            f"Invalid JSON at line {exc.lineno}, column {exc.colno}. "
+            "Correct the JSON syntax at that location."
         ) from exc
 
-    if not isinstance(data, list) or not all(
-        isinstance(row, dict)
-        for row in data
-    ):
+    if not isinstance(data, list):
         raise ImportFileError(
-            "JSON files must contain an array of record objects."
+            "JSON must be a top-level array of record objects. Put each "
+            "record in an object inside the array, then upload it again."
         )
+    for record_number, row in enumerate(data, start=1):
+        if not isinstance(row, dict):
+            raise ImportFileError(
+                f"JSON record {record_number} is not an object. Replace it "
+                "with an object containing the record's fields."
+            )
 
     rows = [
-        _normalize_row(row)
-        for row in data
+        _normalize_row(row, record_number=record_number)
+        for record_number, row in enumerate(data, start=1)
     ]
     columns = tuple(
         dict.fromkeys(
@@ -184,7 +201,9 @@ def _parse_xlsx(contents: bytes) -> ParsedImportFile:
         )
     except (BadZipFile, InvalidFileException, OSError, ValueError) as exc:
         raise ImportFileError(
-            "XLSX file could not be parsed."
+            "This file is not a readable .xlsx workbook. Open it in Excel "
+            "or a compatible spreadsheet app, save it as an .xlsx file, "
+            "and upload it again."
         ) from exc
 
     try:
@@ -199,34 +218,37 @@ def _parse_xlsx(contents: bytes) -> ParsedImportFile:
 
         if not leading_rows:
             raise ImportFileError(
-                "XLSX file must contain a header row."
+                "XLSX worksheet is empty. Add a header row and data rows, "
+                "then upload it again."
             )
 
-        header_index = next(
-            (
-                index
-                for index, row in enumerate(leading_rows)
-                if XLSX_REQUIRED_HEADERS.issubset(
-                    {
-                        _normalize_column(value)
-                        for value in row
-                    }
-                )
+        header_index = max(
+            range(len(leading_rows)),
+            key=lambda index: len(
+                XLSX_REQUIRED_HEADERS
+                & {
+                    _normalize_column(value)
+                    for value in leading_rows[index]
+                }
             ),
-            0,
         )
+        header_row_number = header_index + 1
         header = leading_rows[header_index]
         header_values = list(header)
         while header_values and _is_blank(header_values[-1]):
             header_values.pop()
         if not header_values:
             raise ImportFileError(
-                "XLSX file must contain a header row."
+                f"XLSX row {header_row_number} is blank. Add the column "
+                "names to this row, then upload the workbook again."
             )
         if _is_blank(header_values[0]):
             header_values[0] = "index"
 
-        columns = _normalize_columns(header_values)
+        columns = _normalize_columns(
+            header_values,
+            header_row_number=header_row_number,
+        )
         rows = []
         row_numbers = []
 
@@ -242,7 +264,9 @@ def _parse_xlsx(contents: bytes) -> ParsedImportFile:
                 for value in values[len(columns):]
             ):
                 raise ImportFileError(
-                    f"Row {row_number} has more values than the header."
+                    f"Row {row_number} has values beyond the last named "
+                    "header column. Add the missing header or remove the "
+                    "extra cell values from that row."
                 )
 
             rows.append(
@@ -256,46 +280,89 @@ def _parse_xlsx(contents: bytes) -> ParsedImportFile:
             columns=columns,
             rows=rows,
             row_numbers=tuple(row_numbers),
+            header_row_number=header_row_number,
         )
     finally:
         workbook.close()
 
 
-def _normalize_columns(values) -> tuple[str, ...]:
-    columns = tuple(
-        _normalize_column(value)
-        for value in values
-    )
-    if any(not column for column in columns):
-        raise ImportFileError(
-            "File contains a blank column name."
+def _normalize_columns(
+    values,
+    header_row_number: int | None = None,
+) -> tuple[str, ...]:
+    columns = []
+    seen_columns = {}
+    for column_number, value in enumerate(values, start=1):
+        column = _normalize_column(value)
+        location = (
+            f"Header row {header_row_number}, column "
+            f"{_excel_column_name(column_number)}"
+            if header_row_number is not None
+            else f"Column {column_number}"
         )
-    if len(set(columns)) != len(columns):
-        raise ImportFileError(
-            "File contains duplicate column names."
-        )
-    return columns
+        if not column:
+            raise ImportFileError(
+                f"{location} is blank. Add a unique column name there or "
+                "remove the empty column."
+            )
+        if column in seen_columns:
+            first_column = _excel_column_name(seen_columns[column])
+            raise ImportFileError(
+                f"{location} duplicates the '{column}' header in column "
+                f"{first_column}. Rename or remove one of the duplicate "
+                "columns."
+            )
+        columns.append(column)
+        seen_columns[column] = column_number
+    return tuple(columns)
 
 
-def _normalize_row(row: dict) -> dict[str, object]:
+def _normalize_row(
+    row: dict,
+    record_number: int | None = None,
+) -> dict[str, object]:
     normalized = {}
+    original_columns = {}
     for column, value in row.items():
         if column is None:
             continue
 
         normalized_column = _normalize_column(column)
         if not normalized_column:
+            location = (
+                f"Record {record_number}"
+                if record_number is not None
+                else "File"
+            )
             raise ImportFileError(
-                "File contains a blank column name."
+                f"{location} contains a blank field name. Add a name for "
+                "the field or remove it."
             )
         if normalized_column in normalized:
+            location = (
+                f"Record {record_number}"
+                if record_number is not None
+                else "File"
+            )
+            previous_column = original_columns[normalized_column]
             raise ImportFileError(
-                "File contains duplicate column names."
+                f"{location} has fields '{previous_column}' and '{column}' "
+                f"that both normalize to '{normalized_column}'. Rename or "
+                "remove one of those fields."
             )
 
         normalized[normalized_column] = value
+        original_columns[normalized_column] = column
 
     return normalized
+
+
+def _excel_column_name(column_number: int) -> str:
+    name = ""
+    while column_number:
+        column_number, remainder = divmod(column_number - 1, 26)
+        name = chr(ord("A") + remainder) + name
+    return name
 
 
 def _normalize_column(value) -> str:

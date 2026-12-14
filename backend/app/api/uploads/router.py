@@ -62,14 +62,34 @@ def create_upload_url(
     file_name = payload.file_name.replace("\\", "/").rsplit("/", 1)[-1].strip()
     extension = PurePosixPath(file_name).suffix.lower()
     content_type = payload.content_type.split(";", 1)[0].strip().lower()
-    if (
-        not file_name
-        or extension not in ALLOWED_FILE_TYPES
-        or content_type not in ALLOWED_FILE_TYPES[extension]
-    ):
+    if not file_name:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Only CSV, XLSX, and JSON files with matching content types are supported.",
+            detail="Choose a named CSV (.csv), Excel (.xlsx), or JSON (.json) file.",
+        )
+    if extension not in ALLOWED_FILE_TYPES:
+        unsupported_format = extension or "no file extension"
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"Unsupported file format '{unsupported_format}'. Choose a "
+                ".csv, .xlsx, or .json file, or export the file to one of "
+                "those formats."
+            ),
+        )
+    if content_type not in ALLOWED_FILE_TYPES[extension]:
+        format_name = {
+            ".csv": "CSV",
+            ".xlsx": "Excel",
+            ".json": "JSON",
+        }[extension]
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"The file extension '{extension}' does not match its "
+                f"detected content type '{content_type}'. Re-save or export "
+                f"the file as {format_name} with a {extension} extension."
+            ),
         )
     if payload.file_size > MAX_FILE_SIZE:
         raise HTTPException(

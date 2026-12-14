@@ -201,12 +201,15 @@ def execute_import(
 
     if (
         job.status
-        != ImportJobStatus.VALIDATED
+        not in {
+            ImportJobStatus.PENDING,
+            ImportJobStatus.VALIDATED,
+        }
     ):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=(
-                "Import must be validated first"
+                "Import must be pending or validated before it can be queued."
             ),
         )
 

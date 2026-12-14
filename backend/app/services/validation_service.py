@@ -40,6 +40,7 @@ class ValidationService:
             columns=tuple(dataframe.columns),
             rows=rows,
             row_numbers=tuple(range(2, len(rows) + 2)),
+            header_row_number=1,
         )
         return list(
             self.validate_parsed_file(parsed_file).errors
@@ -84,19 +85,34 @@ class ValidationService:
         job=None,
     ) -> ValidationResult:
         total_rows = len(parsed_file.rows)
-        missing_columns = [
-            column
-            for column in REQUIRED_COLUMNS
-            if column not in parsed_file.columns
-        ]
+        missing_columns = (
+            [
+                column
+                for column in REQUIRED_COLUMNS
+                if column not in parsed_file.columns
+            ]
+            if parsed_file.header_row_number is not None
+            else []
+        )
         errors = [
-            f"Missing column: {column}"
+            f"Header row {parsed_file.header_row_number}: missing required "
+            f"column '{column}'. Add this column name to the header row."
             for column in missing_columns
         ]
 
         if not total_rows:
             if not errors:
-                errors.append("No data rows found")
+                if parsed_file.header_row_number is not None:
+                    errors.append(
+                        "No data rows found below header row "
+                        f"{parsed_file.header_row_number}. Add at least one "
+                        "data row below it."
+                    )
+                else:
+                    errors.append(
+                        "JSON array contains no records. Add at least one "
+                        "record object to the array."
+                    )
             invalid_rows = 0
         elif missing_columns:
             invalid_rows = total_rows
@@ -138,8 +154,18 @@ class ValidationService:
         ):
             for column in REQUIRED_COLUMNS:
                 if self._is_missing(row.get(column)):
+                    location = (
+                        f"Row {row_number}, column '{column}'"
+                        if parsed_file.header_row_number is not None
+                        else f"Record {row_number}, field '{column}'"
+                    )
+                    correction = (
+                        "Fill in this cell."
+                        if parsed_file.header_row_number is not None
+                        else "Add a value for this field."
+                    )
                     errors.append(
-                        f"Row {row_number}: {column} is required"
+                        f"{location}: value is required. {correction}"
                     )
                     invalid_row_numbers.add(row_number)
 
@@ -149,9 +175,13 @@ class ValidationService:
 
             normalized_record_id = str(record_id).strip()
             if normalized_record_id in seen_record_ids:
+                location = (
+                    f"Row {row_number}, column 'record_id'"
+                    if parsed_file.header_row_number is not None
+                    else f"Record {row_number}, field 'record_id'"
+                )
                 errors.append(
-                    f"Row {row_number}: duplicate record_id "
-                    f"'{normalized_record_id}'"
+                    f"{location}: duplicate ID. Make this value unique."
                 )
                 invalid_row_numbers.add(row_number)
             else:

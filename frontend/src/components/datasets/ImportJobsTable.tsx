@@ -32,9 +32,21 @@ export default function ImportJobsTable({
             {job.status.replaceAll("_", " ")}
           </span>
           {job.error_message && (
-            <p className="mt-1 max-w-xs whitespace-pre-wrap text-xs text-red-700 dark:text-red-300">
-              {job.error_message}
-            </p>
+            <div
+              role="alert"
+              className="mt-2 max-h-40 max-w-md overflow-y-auto rounded-lg bg-red-50 p-3 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300"
+            >
+              {job.status === "VALIDATION_FAILED" && (
+                <p className="mb-2 font-semibold">
+                  Correct these issues in the source file, then upload it again:
+                </p>
+              )}
+              <ul className="list-inside list-disc space-y-1 whitespace-pre-wrap">
+                {job.error_message.split("\n").map((message, index) => (
+                  <li key={`${index}-${message}`}>{message}</li>
+                ))}
+              </ul>
+            </div>
           )}
         </div>
       ),
@@ -43,31 +55,50 @@ export default function ImportJobsTable({
       key: "progress",
       header: "Progress",
       render: (job) => {
-        const processed = job.valid_rows + job.invalid_rows;
         const active = [
           "PENDING",
           "QUEUED",
           "VALIDATING",
           "IMPORTING",
         ].includes(job.status);
-        const percent = job.status === "COMPLETED" ? 100 : 0;
+        const complete = job.status === "COMPLETED";
+        const progressLabel =
+          job.status === "QUEUED"
+            ? job.total_rows
+              ? `${job.valid_rows.toLocaleString()} of ${job.total_rows.toLocaleString()} rows validated · Waiting for worker`
+              : "Waiting for an import worker"
+            : job.status === "VALIDATING"
+              ? "Validating source file"
+              : job.status === "IMPORTING"
+                ? "Importing records"
+                : job.status === "PENDING"
+                  ? "Preparing import"
+                  : complete
+                    ? `${job.total_rows.toLocaleString()} rows imported`
+                    : job.status === "VALIDATION_FAILED"
+                      ? "Validation failed"
+                      : job.status === "FAILED"
+                        ? "Import failed"
+                        : "Ready to import";
         return (
           <div className="min-w-32">
-            <progress
-              value={active ? undefined : percent}
-              max={100}
-              aria-label={
-                active ? `${job.status.toLowerCase()} in progress` : `${percent}% complete`
-              }
-              className="h-2 w-full accent-blue-600"
-            />
-            <p className="mt-1 text-xs text-slate-500">
-              {job.total_rows
-                ? `${processed.toLocaleString()} validated / ${job.total_rows.toLocaleString()} rows`
-                : active
-                  ? "Processing"
-                  : `${percent}%`}
-            </p>
+            {(active || complete) && (
+              <div
+                className="h-2 w-full overflow-hidden rounded-full bg-surface-muted"
+                role="progressbar"
+                aria-label={`${job.status.toLowerCase()} progress`}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={complete ? 100 : undefined}
+              >
+                <div
+                  className={`h-full rounded-full bg-brand-600 ${
+                    active ? "w-1/3 animate-pulse" : "w-full"
+                  }`}
+                />
+              </div>
+            )}
+            <p className="mt-1 text-xs text-slate-500">{progressLabel}</p>
           </div>
         );
       },

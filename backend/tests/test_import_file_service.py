@@ -65,6 +65,13 @@ class ImportFileParsingTests(unittest.TestCase):
         ):
             parse_import_file("records.json", b'{"record_id":"r-1"}')
 
+    def test_identifies_json_record_that_is_not_an_object(self):
+        with self.assertRaisesRegex(
+            ImportFileError,
+            "JSON record 2 is not an object",
+        ):
+            parse_import_file("records.json", b'[{"record_id":"r-1"}, null]')
+
     def test_rejects_json_columns_that_normalize_to_duplicates(self):
         contents = (
             b'[{"record_id":"r-1","Record_ID":"r-2"}]'
@@ -72,7 +79,7 @@ class ImportFileParsingTests(unittest.TestCase):
 
         with self.assertRaisesRegex(
             ImportFileError,
-            "duplicate column names",
+            "fields 'record_id' and 'Record_ID'.*Rename or remove",
         ):
             parse_import_file("records.json", contents)
 
@@ -86,9 +93,19 @@ class ImportFileParsingTests(unittest.TestCase):
     def test_rejects_unsupported_extensions(self):
         with self.assertRaisesRegex(
             ImportFileError,
-            "Unsupported file type",
+            "Unsupported file format '.txt'.*Choose a .csv, .xlsx, or .json",
         ):
             parse_import_file("records.txt", b"")
+
+    def test_reports_blank_csv_header_cell_location(self):
+        with self.assertRaisesRegex(
+            ImportFileError,
+            "Header row 1, column B is blank",
+        ):
+            parse_import_file(
+                "records.csv",
+                b"record_id,,transcript\nr-1,ENGLISH,Hello\n",
+            )
 
     @unittest.skipUnless(
         importlib.util.find_spec("openpyxl"),
@@ -240,6 +257,36 @@ class ImportFileParsingTests(unittest.TestCase):
         self.assertEqual(
             parsed.rows[0]["clinical_construct"],
             "Anhedonia",
+        )
+
+    @unittest.skipUnless(
+        importlib.util.find_spec("openpyxl"),
+        "openpyxl is installed in the backend image",
+    )
+    def test_finds_xlsx_header_row_when_a_required_header_is_missing(self):
+        from openpyxl import Workbook
+
+        from app.services.validation_service import ValidationService
+
+        workbook = Workbook()
+        worksheet = workbook.active
+        worksheet.append(["CONTEXT", None, "CLINICAL"])
+        worksheet.append(["record_id", "language", "instrument", "item_id"])
+        worksheet.append(["r-1", "ENGLISH", "survey", "q-1"])
+        output = BytesIO()
+        workbook.save(output)
+        workbook.close()
+
+        parsed = parse_import_file("records.xlsx", output.getvalue())
+        validation = ValidationService().validate_parsed_file(parsed)
+
+        self.assertEqual(parsed.header_row_number, 2)
+        self.assertEqual(
+            validation.errors,
+            (
+                "Header row 2: missing required column 'transcript'. "
+                "Add this column name to the header row.",
+            ),
         )
 
 

@@ -19,6 +19,26 @@ from app.services.validation_service import (
     ValidationService,
 )
 
+MAX_IMPORT_ERROR_LENGTH = 2000
+VALIDATION_ERROR_OMITTED_NOTICE = (
+    "\nAdditional validation errors were omitted. Correct the listed issues "
+    "and upload the file again."
+)
+
+
+def _format_validation_errors(errors: tuple[str, ...]) -> str:
+    message = "\n".join(errors)
+    if len(message) <= MAX_IMPORT_ERROR_LENGTH:
+        return message
+
+    max_details_length = (
+        MAX_IMPORT_ERROR_LENGTH - len(VALIDATION_ERROR_OMITTED_NOTICE)
+    )
+    details = message[:max_details_length].rsplit("\n", 1)[0]
+    if not details:
+        details = message[:max_details_length]
+    return details + VALIDATION_ERROR_OMITTED_NOTICE
+
 
 @celery_app.task(
     bind=True,
@@ -99,7 +119,7 @@ def process_import_job(
                 ImportJobStatus.VALIDATION_FAILED
             )
 
-            job.error_message = "\n".join(
+            job.error_message = _format_validation_errors(
                 validation.errors
             )
 

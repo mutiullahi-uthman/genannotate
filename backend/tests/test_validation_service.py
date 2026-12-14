@@ -53,7 +53,10 @@ class ValidationServiceTests(unittest.TestCase):
 
         self.assertEqual(
             self.service.validate_dataframe(dataframe),
-            ["Missing column: record_id"],
+            [
+                "Header row 1: missing required column 'record_id'. "
+                "Add this column name to the header row."
+            ],
         )
 
     def test_reports_missing_values_by_csv_row(self):
@@ -78,7 +81,10 @@ class ValidationServiceTests(unittest.TestCase):
 
         self.assertEqual(
             self.service.validate_dataframe(dataframe),
-            ["Row 3: transcript is required"],
+            [
+                "Row 3, column 'transcript': value is required. "
+                "Fill in this cell."
+            ],
         )
 
     def test_reports_duplicate_record_ids_by_csv_row(self):
@@ -94,7 +100,10 @@ class ValidationServiceTests(unittest.TestCase):
 
         self.assertEqual(
             self.service.validate_dataframe(dataframe),
-            ["Row 3: duplicate record_id 'record-1'"],
+            [
+                "Row 3, column 'record_id': duplicate ID. "
+                "Make this value unique."
+            ],
         )
 
     def test_reports_nan_as_a_missing_value(self):
@@ -112,7 +121,55 @@ class ValidationServiceTests(unittest.TestCase):
 
         self.assertEqual(
             self.service.validate_dataframe(dataframe),
-            ["Row 2: transcript is required"],
+            [
+                "Row 2, column 'transcript': value is required. "
+                "Fill in this cell."
+            ],
+        )
+
+    def test_reports_missing_json_fields_by_record_and_field(self):
+        parsed_file = ParsedImportFile(
+            columns=("record_id", "language"),
+            rows=[{"record_id": "record-1", "language": "ENGLISH"}],
+            row_numbers=(1,),
+        )
+
+        result = self.service.validate_parsed_file(parsed_file)
+
+        self.assertEqual(
+            result.errors,
+            (
+                "Record 1, field 'instrument': value is required. "
+                "Add a value for this field.",
+                "Record 1, field 'item_id': value is required. "
+                "Add a value for this field.",
+                "Record 1, field 'transcript': value is required. "
+                "Add a value for this field.",
+            ),
+        )
+
+    def test_reports_where_to_add_data_when_file_has_only_headers(self):
+        parsed_file = ParsedImportFile(
+            columns=(
+                "record_id",
+                "language",
+                "instrument",
+                "item_id",
+                "transcript",
+            ),
+            rows=[],
+            row_numbers=(),
+            header_row_number=4,
+        )
+
+        result = self.service.validate_parsed_file(parsed_file)
+
+        self.assertEqual(
+            result.errors,
+            (
+                "No data rows found below header row 4. Add at least one "
+                "data row below it.",
+            ),
         )
 
     def test_validate_job_updates_row_counts(self):
@@ -141,6 +198,7 @@ class ValidationServiceTests(unittest.TestCase):
                 },
             ],
             row_numbers=(2, 3),
+            header_row_number=1,
         )
 
         class FileServiceStub:
@@ -160,7 +218,10 @@ class ValidationServiceTests(unittest.TestCase):
 
         self.assertEqual(
             result.errors,
-            ("Row 3: duplicate record_id 'record-1'",),
+            (
+                "Row 3, column 'record_id': duplicate ID. "
+                "Make this value unique.",
+            ),
         )
         self.assertEqual(
             (job.total_rows, job.valid_rows, job.invalid_rows),
@@ -171,7 +232,8 @@ class ValidationServiceTests(unittest.TestCase):
         class FileServiceStub:
             def read_job_file(self, job, db):
                 raise ImportFileError(
-                    "Unsupported file type. Use CSV, XLSX, or JSON."
+                    "Unsupported file format '.txt'. Choose a .csv, .xlsx, "
+                    "or .json file."
                 )
 
         job = SimpleNamespace(
@@ -187,7 +249,10 @@ class ValidationServiceTests(unittest.TestCase):
 
         self.assertEqual(
             result.errors,
-            ("Unsupported file type. Use CSV, XLSX, or JSON.",),
+            (
+                "Unsupported file format '.txt'. Choose a .csv, .xlsx, "
+                "or .json file.",
+            ),
         )
         self.assertIsNone(result.parsed_file)
         self.assertEqual(
