@@ -66,13 +66,29 @@ class DeleteImportJobTests(unittest.TestCase):
             object_key="projects/test/source.csv",
         )
         self.db = Mock()
-        self.db.query.return_value.filter.return_value.first.side_effect = [
-            self.job,
-            self.dataset_file,
-        ]
-        self.db.query.return_value.filter.return_value.count.return_value = 0
+
+    @staticmethod
+    def query_result(
+        *,
+        first=None,
+        rows=None,
+        count=0,
+        subquery=None,
+    ):
+        query = Mock()
+        query.filter.return_value = query
+        query.first.return_value = first
+        query.all.return_value = [] if rows is None else rows
+        query.count.return_value = count
+        query.subquery.return_value = subquery
+        return query
 
     def test_deletes_failed_job_and_source_file(self):
+        self.db.query.side_effect = [
+            self.query_result(first=self.job),
+            self.query_result(first=self.dataset_file),
+            self.query_result(count=0),
+        ]
         with patch(
             "app.api.imports.router.BlobStorageService"
         ) as storage_service:
@@ -88,6 +104,7 @@ class DeleteImportJobTests(unittest.TestCase):
 
     def test_rejects_active_job(self):
         self.job.status = ImportJobStatus.QUEUED
+        self.db.query.side_effect = [self.query_result(first=self.job)]
 
         with self.assertRaises(HTTPException) as error:
             delete_import_job(self.job.id, self.db)
@@ -103,17 +120,19 @@ class DeleteImportJobTests(unittest.TestCase):
             id=self.job.dataset_version_id,
             dataset_id=self.job.dataset_id,
         )
-        self.db.query.return_value.filter.return_value.first.side_effect = [
-            self.job,
-            dataset_version,
-            None,
-            None,
-            self.dataset_file,
+        self.db.query.side_effect = [
+            self.query_result(first=self.job),
+            self.query_result(first=dataset_version),
+            self.query_result(subquery=select(Record.id).subquery()),
+            self.query_result(first=None),
+            self.query_result(first=None),
+            self.query_result(count=0),
+            self.query_result(first=self.dataset_file),
+            self.query_result(rows=[]),
+            self.query_result(count=0),
+            self.query_result(),
+            self.query_result(),
         ]
-        self.db.query.return_value.filter.return_value.subquery.return_value = (
-            select(Record.id).subquery()
-        )
-        self.db.query.return_value.filter.return_value.all.return_value = []
 
         with patch(
             "app.api.imports.router.BlobStorageService"
@@ -136,14 +155,12 @@ class DeleteImportJobTests(unittest.TestCase):
             dataset_id=self.job.dataset_id,
         )
         annotation = SimpleNamespace(id=uuid4())
-        self.db.query.return_value.filter.return_value.first.side_effect = [
-            self.job,
-            dataset_version,
-            annotation,
+        self.db.query.side_effect = [
+            self.query_result(first=self.job),
+            self.query_result(first=dataset_version),
+            self.query_result(subquery=select(Record.id).subquery()),
+            self.query_result(first=annotation),
         ]
-        self.db.query.return_value.filter.return_value.subquery.return_value = (
-            select(Record.id).subquery()
-        )
 
         with self.assertRaises(HTTPException) as error:
             delete_import_job(self.job.id, self.db)
