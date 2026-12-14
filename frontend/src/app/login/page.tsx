@@ -77,7 +77,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="min-h-dvh bg-white text-slate-950">
+    <main className="min-h-dvh bg-background text-foreground">
       <div className="grid min-h-dvh xl:grid-cols-2">
         <section className="flex min-h-dvh flex-col px-5 pb-6 pt-5 sm:px-10 sm:pb-7 sm:pt-7 lg:px-12 xl:px-16 2xl:px-20">
           <header className="flex items-center justify-between gap-4">
@@ -85,14 +85,14 @@ export default function LoginPage() {
               <span className="grid size-10 place-items-center rounded-xl bg-accent-50 text-accent-500 shadow-sm">
                 <Leaf size={19} aria-hidden="true" />
               </span>
-              <span className="text-lg font-semibold tracking-tight text-slate-950">
+              <span className="text-lg font-semibold tracking-tight text-slate-950 dark:text-white">
                 <span className="text-accent-500">Gen</span>Annotate
               </span>
             </div>
             <a
               href="https://app.gencurate.com"
               aria-label="Back to Gencurate"
-              className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 sm:px-3"
+              className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-brand-100 sm:px-3"
             >
               <ArrowLeft size={16} aria-hidden="true" />
               <span>Back to Gencurate</span>
@@ -100,7 +100,7 @@ export default function LoginPage() {
           </header>
 
           <div className="mx-auto flex w-full max-w-[430px] flex-1 flex-col justify-center py-8 sm:py-12 lg:py-8">
-            <div className="mb-6 grid size-12 place-items-center rounded-2xl bg-blue-50 text-blue-700 ring-1 ring-blue-100 sm:mb-8 sm:size-14">
+            <div className="mb-6 grid size-12 place-items-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-brand-100 dark:bg-brand-900/40 dark:text-brand-100 dark:ring-brand-700/40 sm:mb-8 sm:size-14">
               <ShieldCheck size={23} aria-hidden="true" />
             </div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent-500">
@@ -108,7 +108,7 @@ export default function LoginPage() {
             </p>
             <h1
               id="signin-heading"
-              className="mt-3 text-[clamp(1.9rem,4vw,3rem)] font-semibold leading-[1.08] tracking-[-0.045em] text-slate-950"
+              className="mt-3 text-[clamp(1.9rem,4vw,3rem)] font-semibold leading-[1.08] tracking-[-0.045em] text-slate-950 dark:text-white"
             >
               {firstName ? (
                 <>
@@ -120,7 +120,7 @@ export default function LoginPage() {
                 </>
               )}
             </h1>
-            <p className="mt-4 max-w-sm text-base leading-7 text-slate-600">
+            <p className="mt-4 max-w-sm text-base leading-7 text-slate-600 dark:text-slate-300">
               {firstName
                 ? "Sign in to your workspace and continue where your team left off."
                 : "Sign in with Google to organize research, annotate records, and review work with your team."}
@@ -130,7 +130,7 @@ export default function LoginPage() {
               type="button"
               onClick={signIn}
               disabled={isSigningIn}
-              className="mt-7 inline-flex min-h-14 w-full items-center justify-between gap-4 rounded-xl bg-blue-700 px-5 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(29,78,216,0.18)] transition hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-wait disabled:opacity-70 sm:mt-9"
+              className="mt-7 inline-flex min-h-14 w-full items-center justify-between gap-4 rounded-xl bg-brand-600 px-5 text-sm font-semibold text-[var(--brand-button-text)] shadow-[0_8px_20px_rgba(0,0,0,0.18)] transition hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:cursor-wait disabled:opacity-70 sm:mt-9"
             >
               <span className="inline-flex items-center gap-3">
                 <svg
@@ -161,11 +161,11 @@ export default function LoginPage() {
             </button>
 
             {!firstName && (
-              <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-                <p className="text-sm font-semibold text-emerald-950">
+              <div className="mt-5 rounded-xl border border-accent-500/30 bg-accent-50 p-4 dark:border-accent-500/40 dark:bg-accent-500/10">
+                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                   First time here?
                 </p>
-                <p className="mt-1 text-sm leading-6 text-emerald-900">
+                <p className="mt-1 text-sm leading-6 text-slate-700 dark:text-slate-300">
                   An administrator can add you to a project and assign your
                   role after you sign in. If you already have access, use the
                   Google account linked to your workspace.
@@ -174,16 +174,16 @@ export default function LoginPage() {
             )}
 
             <div className="mt-7 flex items-center gap-4 text-xs text-slate-400">
-              <span className="h-px flex-1 bg-slate-200" />
+              <span className="h-px flex-1 bg-border" />
               <span>Secure sign-in</span>
-              <span className="h-px flex-1 bg-slate-200" />
+              <span className="h-px flex-1 bg-border" />
             </div>
 
-            <p className="mt-6 flex items-start gap-2.5 text-sm leading-6 text-slate-600">
+            <p className="mt-6 flex items-start gap-2.5 text-sm leading-6 text-slate-600 dark:text-slate-300">
               <ShieldCheck
                 size={17}
                 aria-hidden="true"
-                className="mt-0.5 shrink-0 text-blue-700"
+                className="mt-0.5 shrink-0 text-brand-600 dark:text-brand-100"
               />
               {firstName
                 ? "Continue with Google to securely access your research workspace."
@@ -191,7 +191,7 @@ export default function LoginPage() {
             </p>
           </div>
 
-          <footer className="text-center text-xs text-slate-400 sm:text-left">
+          <footer className="text-center text-xs text-slate-500 dark:text-slate-400 sm:text-left">
             GenAnnotate <span aria-hidden="true">·</span> Collaborative
             annotation workspace
           </footer>
@@ -199,7 +199,7 @@ export default function LoginPage() {
 
         <aside
           aria-labelledby="brand-message"
-          className="relative hidden min-h-dvh overflow-hidden bg-gradient-to-br from-green-50 via-white to-blue-50 px-6 py-6 text-slate-950 xl:flex xl:items-center xl:justify-center 2xl:px-16"
+          className="relative hidden min-h-dvh overflow-hidden bg-gradient-to-br from-accent-50 via-background to-brand-50 px-6 py-6 text-foreground dark:from-slate-950 dark:via-background dark:to-slate-900 xl:flex xl:items-center xl:justify-center 2xl:px-16"
         >
           <svg
             aria-hidden="true"
@@ -209,9 +209,9 @@ export default function LoginPage() {
           >
             <defs>
               <linearGradient id="signin-blue" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stopColor="#f0faf3" />
-                <stop offset="0.55" stopColor="#eef5fc" />
-                <stop offset="1" stopColor="#f5faf7" />
+                <stop offset="0" stopColor="var(--accent-soft)" />
+                <stop offset="0.55" stopColor="var(--brand-soft)" />
+                <stop offset="1" stopColor="var(--surface-muted)" />
               </linearGradient>
               <pattern
                 id="signin-grid"
@@ -222,14 +222,14 @@ export default function LoginPage() {
                 <path
                   d="M 38 0 L 0 0 0 38"
                   fill="none"
-                  stroke="#2362ad"
+                  stroke="var(--brand)"
                   strokeOpacity="0.06"
                   strokeWidth="1"
                 />
               </pattern>
               <radialGradient id="signin-glow">
-                <stop offset="0" stopColor="#16804a" stopOpacity="0.2" />
-                <stop offset="1" stopColor="#16804a" stopOpacity="0" />
+                <stop offset="0" stopColor="var(--accent)" stopOpacity="0.2" />
+                <stop offset="1" stopColor="var(--accent)" stopOpacity="0" />
               </radialGradient>
             </defs>
             <rect width="760" height="900" fill="url(#signin-blue)" />
@@ -237,7 +237,7 @@ export default function LoginPage() {
             <circle cx="650" cy="105" r="290" fill="url(#signin-glow)" />
             <g
               fill="none"
-              stroke="#2362ad"
+              stroke="var(--brand)"
               strokeOpacity="0.1"
               strokeWidth="1.2"
             >
@@ -251,7 +251,7 @@ export default function LoginPage() {
             </g>
           </svg>
 
-          <div className="relative z-10 w-full max-w-[560px] rounded-[1.5rem] border border-white/80 bg-white/75 px-6 py-6 shadow-xl shadow-slate-900/5 backdrop-blur-sm xl:rounded-[2rem] xl:px-10 xl:py-9 2xl:px-12 2xl:py-10">
+          <div className="relative z-10 w-full max-w-[560px] rounded-[1.5rem] border border-border bg-surface/80 px-6 py-6 shadow-xl shadow-black/10 backdrop-blur-sm xl:rounded-[2rem] xl:px-10 xl:py-9 2xl:px-12 2xl:py-10">
             <div className="relative mb-5 flex h-20 items-center justify-center xl:mb-7 xl:h-24 2xl:h-28">
               <div className="absolute size-20 rounded-full border border-accent-500/15 xl:size-24 2xl:size-28" />
               <div className="absolute size-14 rounded-full border border-accent-500/25 xl:size-16 2xl:size-20" />
@@ -286,7 +286,7 @@ export default function LoginPage() {
               <br />
               <span className="text-accent-500">work is shared.</span>
             </h2>
-            <p className="mt-4 max-w-md text-sm leading-6 text-slate-600 xl:mt-5 xl:text-base xl:leading-7">
+            <p className="mt-4 max-w-md text-sm leading-6 text-slate-600 dark:text-slate-300 xl:mt-5 xl:text-base xl:leading-7">
               Keep datasets organized, make thoughtful annotations, and move
               every record through review in one connected workspace.
             </p>
@@ -294,7 +294,7 @@ export default function LoginPage() {
               {["Organize", "Annotate", "Review"].map((item) => (
                 <span
                   key={item}
-                  className="rounded-full border border-border bg-white/80 px-3.5 py-1.5 text-xs font-medium text-slate-700"
+                  className="rounded-full border border-border bg-surface/80 px-3.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200"
                 >
                   {item}
                 </span>
