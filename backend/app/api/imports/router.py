@@ -9,6 +9,7 @@ from fastapi import status
 
 from google.auth.exceptions import GoogleAuthError
 from google.cloud.exceptions import GoogleCloudError
+from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -348,15 +349,14 @@ def delete_import_job(
                     "be deleted."
                 ),
             )
-        other_version_jobs = (
-            db.query(ImportJob.id)
-            .filter(
-                ImportJob.dataset_version_id == dataset_version.id,
-                ImportJob.id != job.id,
+        other_version_job = db.connection().execute(
+            select(ImportJob.__table__.c.id).where(
+                ImportJob.__table__.c.dataset_version_id
+                == dataset_version.id,
+                ImportJob.__table__.c.id != job.id,
             )
-            .count()
-        )
-        if other_version_jobs:
+        ).first()
+        if other_version_job is not None:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="This version is referenced by another import job.",
@@ -384,26 +384,43 @@ def delete_import_job(
 
     files_to_delete = []
     for file in dataset_files.values():
-        other_jobs = (
-            db.query(ImportJob.id)
-            .filter(
-                ImportJob.dataset_file_id == file.id,
-                ImportJob.id != job.id,
+        other_job = db.connection().execute(
+            select(ImportJob.__table__.c.id).where(
+                ImportJob.__table__.c.dataset_file_id == file.id,
+                ImportJob.__table__.c.id != job.id,
             )
-            .count()
-        )
-        if other_jobs:
+        ).first()
+        if other_job is not None:
             if dataset_version is not None:
                 file.dataset_version_id = None
         else:
             files_to_delete.append(file)
 
     try:
+        if record_ids is not None:
+            db.query(Assignment).filter(
+                Assignment.record_id.in_(record_ids)
+            ).delete(synchronize_session=False)
+            db.query(Record).filter(
+                Record.id.in_(record_ids)
+            ).delete(synchronize_session=False)
+
+        db.delete(job)
+        db.flush()
+        for file in files_to_delete:
+            db.delete(file)
+        db.flush()
+        if dataset_version is not None:
+            db.delete(dataset_version)
+            db.flush()
+
         if files_to_delete:
             storage = BlobStorageService()
             for file in files_to_delete:
                 storage.delete_file(file.object_key)
+        db.commit()
     except (GoogleAuthError, GoogleCloudError) as exc:
+        db.rollback()
         logger.exception(
             "Unable to delete uploaded source file",
             extra={"import_job_id": str(job.id)},
@@ -415,22 +432,6 @@ def delete_import_job(
                 "Check the Cloud Run service account's storage delete access."
             ),
         ) from exc
-
-    try:
-        if record_ids is not None:
-            db.query(Assignment).filter(
-                Assignment.record_id.in_(record_ids)
-            ).delete(synchronize_session=False)
-            db.query(Record).filter(
-                Record.id.in_(record_ids)
-            ).delete(synchronize_session=False)
-
-        for file in files_to_delete:
-            db.delete(file)
-        db.delete(job)
-        if dataset_version is not None:
-            db.delete(dataset_version)
-        db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
         logger.exception(

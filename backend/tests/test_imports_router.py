@@ -1,6 +1,6 @@
 import unittest
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 from uuid import uuid4
 
 from fastapi import HTTPException
@@ -72,6 +72,9 @@ class DeleteImportJobTests(unittest.TestCase):
             object_key="projects/test/source.csv",
         )
         self.db = Mock()
+        self.db.connection.return_value.execute.return_value.first.return_value = (
+            None
+        )
 
     @staticmethod
     def query_result(
@@ -129,6 +132,34 @@ class DeleteImportJobTests(unittest.TestCase):
         )
         self.db.delete.assert_any_call(self.dataset_file)
         self.db.delete.assert_any_call(self.job)
+        self.db.assert_has_calls(
+            [
+                call.delete(self.job),
+                call.flush(),
+                call.delete(self.dataset_file),
+                call.flush(),
+                call.commit(),
+            ]
+        )
+        self.db.commit.assert_called_once()
+
+    def test_keeps_source_file_when_another_import_job_references_it(self):
+        self.db.query.side_effect = [
+            self.query_result(first=self.job),
+            self.query_result(first=self.dataset_file),
+        ]
+        self.db.connection.return_value.execute.return_value.first.return_value = (
+            SimpleNamespace(id=uuid4())
+        )
+
+        with patch(
+            "app.api.imports.router.BlobStorageService"
+        ) as storage_service:
+            response = delete_import_job(self.job.id, self.db)
+
+        self.assertEqual(response.status_code, 204)
+        self.db.delete.assert_called_once_with(self.job)
+        storage_service.assert_not_called()
         self.db.commit.assert_called_once()
 
     def test_rejects_active_job(self):
