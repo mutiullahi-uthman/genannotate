@@ -1,3 +1,4 @@
+import logging
 from uuid import UUID
 
 from fastapi import APIRouter
@@ -6,6 +7,9 @@ from fastapi import HTTPException
 from fastapi import Response
 from fastapi import status
 
+from google.auth.exceptions import GoogleAuthError
+from google.cloud.exceptions import GoogleCloudError
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
@@ -15,7 +19,12 @@ from app.database.session import get_db
 
 from app.models.dataset import Dataset
 from app.models.dataset_file import DatasetFile
+from app.models.dataset_version import DatasetVersion
+from app.models.annotation import Annotation
+from app.models.assignment import Assignment
 from app.models.import_job import ImportJob
+from app.models.record import Record
+from app.models.review import Review
 
 from app.core.enums import ImportJobStatus
 
@@ -32,6 +41,7 @@ router = APIRouter(
     tags=["Imports"],
     dependencies=[Depends(require_permission(Permission.DATASET_CREATE))],
 )
+logger = logging.getLogger(__name__)
 
 # Create a new import job for a dataset
 @router.post(
@@ -261,7 +271,7 @@ def list_dataset_import_jobs(
     ]
 
 
-# Delete an incomplete or unsuccessful import job and its source file.
+# Delete an unsuccessful upload or one imported dataset version.
 @router.delete(
     "/{job_id}",
     status_code=status.HTTP_204_NO_CONTENT,
@@ -281,11 +291,6 @@ def delete_import_job(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Import job not found",
         )
-    if job.status == ImportJobStatus.COMPLETED:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Delete the dataset to remove a completed import.",
-        )
     if job.status in {
         ImportJobStatus.QUEUED,
         ImportJobStatus.VALIDATING,
@@ -296,26 +301,146 @@ def delete_import_job(
             detail="Active imports cannot be deleted.",
         )
 
-    dataset_file = (
-        db.query(DatasetFile)
-        .filter(DatasetFile.id == job.dataset_file_id)
-        .first()
-    )
-    if dataset_file is not None:
-        other_jobs = (
-            db.query(ImportJob)
+    dataset_version = None
+    record_ids = None
+    if job.status == ImportJobStatus.COMPLETED:
+        if job.dataset_version_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="The completed import has no dataset version to delete.",
+            )
+        dataset_version = (
+            db.query(DatasetVersion)
             .filter(
-                ImportJob.dataset_file_id == dataset_file.id,
+                DatasetVersion.id == job.dataset_version_id,
+                DatasetVersion.dataset_id == job.dataset_id,
+            )
+            .first()
+        )
+        if dataset_version is None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="The imported dataset version could not be found.",
+            )
+        record_ids = (
+            db.query(Record.id)
+            .filter(
+                Record.dataset_id == job.dataset_id,
+                Record.dataset_version_id == dataset_version.id,
+            )
+            .subquery()
+        )
+        has_annotations = (
+            db.query(Annotation.id)
+            .filter(Annotation.record_id.in_(record_ids))
+            .first()
+        )
+        has_reviews = (
+            db.query(Review.id)
+            .filter(Review.record_id.in_(record_ids))
+            .first()
+        )
+        if has_annotations is not None or has_reviews is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    "This version has annotation or review work and cannot "
+                    "be deleted."
+                ),
+            )
+        other_version_jobs = (
+            db.query(ImportJob.id)
+            .filter(
+                ImportJob.dataset_version_id == dataset_version.id,
                 ImportJob.id != job.id,
             )
             .count()
         )
-        if not other_jobs:
-            BlobStorageService().delete_file(dataset_file.object_key)
-            db.delete(dataset_file)
+        if other_version_jobs:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This version is referenced by another import job.",
+            )
 
-    db.delete(job)
-    db.commit()
+    dataset_file = (
+        db.query(DatasetFile)
+        .filter(
+            DatasetFile.id == job.dataset_file_id,
+            DatasetFile.dataset_id == job.dataset_id,
+        )
+        .first()
+    )
+    dataset_files = {dataset_file.id: dataset_file} if dataset_file else {}
+    if dataset_version is not None:
+        for version_file in (
+            db.query(DatasetFile)
+            .filter(
+                DatasetFile.dataset_id == job.dataset_id,
+                DatasetFile.dataset_version_id == dataset_version.id,
+            )
+            .all()
+        ):
+            dataset_files[version_file.id] = version_file
+
+    files_to_delete = []
+    for file in dataset_files.values():
+        other_jobs = (
+            db.query(ImportJob.id)
+            .filter(
+                ImportJob.dataset_file_id == file.id,
+                ImportJob.id != job.id,
+            )
+            .count()
+        )
+        if other_jobs:
+            if dataset_version is not None:
+                file.dataset_version_id = None
+        else:
+            files_to_delete.append(file)
+
+    try:
+        if files_to_delete:
+            storage = BlobStorageService()
+            for file in files_to_delete:
+                storage.delete_file(file.object_key)
+    except (GoogleAuthError, GoogleCloudError) as exc:
+        logger.exception(
+            "Unable to delete uploaded source file",
+            extra={"import_job_id": str(job.id)},
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                "The uploaded file could not be deleted from storage. "
+                "Check the Cloud Run service account's storage delete access."
+            ),
+        ) from exc
+
+    try:
+        if record_ids is not None:
+            db.query(Assignment).filter(
+                Assignment.record_id.in_(record_ids)
+            ).delete(synchronize_session=False)
+            db.query(Record).filter(
+                Record.id.in_(record_ids)
+            ).delete(synchronize_session=False)
+
+        for file in files_to_delete:
+            db.delete(file)
+        db.delete(job)
+        if dataset_version is not None:
+            db.delete(dataset_version)
+        db.commit()
+    except SQLAlchemyError as exc:
+        db.rollback()
+        logger.exception(
+            "Unable to delete import history",
+            extra={"import_job_id": str(job.id)},
+        )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="The import history could not be deleted from the database.",
+        ) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

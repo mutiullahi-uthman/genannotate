@@ -1,15 +1,8 @@
 from fastapi import HTTPException, status
 
-from app.core.enums import DatasetStatus, ImportJobStatus
-from app.models.annotation import Annotation
-from app.models.assignment import Assignment
+from app.core.enums import DatasetStatus
 from app.models.dataset import Dataset
-from app.models.dataset_file import DatasetFile
-from app.models.import_job import ImportJob
-from app.models.record import Record
-from app.models.review import Review
 from app.repositories.dataset_repository import DatasetRepository
-from app.services.blob_storage_service import BlobStorageService
 
 
 class DatasetService:
@@ -65,55 +58,4 @@ class DatasetService:
 
     def delete_dataset(self, dataset_id):
         dataset = self.get_dataset(dataset_id)
-        active_job = (
-            self.repository.db.query(ImportJob)
-            .filter(
-                ImportJob.dataset_id == dataset_id,
-                ImportJob.status.in_(
-                    {
-                        ImportJobStatus.QUEUED,
-                        ImportJobStatus.VALIDATING,
-                        ImportJobStatus.IMPORTING,
-                    }
-                ),
-            )
-            .first()
-        )
-        if active_job is not None:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Wait for active imports to finish before deleting this dataset.",
-            )
-
-        dataset_files = (
-            self.repository.db.query(DatasetFile)
-            .filter(DatasetFile.dataset_id == dataset_id)
-            .all()
-        )
-        if dataset_files:
-            storage = BlobStorageService()
-            for dataset_file in dataset_files:
-                storage.delete_file(dataset_file.object_key)
-
-        record_ids = (
-            self.repository.db.query(Record.id)
-            .filter(Record.dataset_id == dataset_id)
-            .subquery()
-        )
-        self.repository.db.query(Review).filter(
-            Review.record_id.in_(record_ids)
-        ).delete(synchronize_session=False)
-        self.repository.db.query(Annotation).filter(
-            Annotation.record_id.in_(record_ids)
-        ).delete(synchronize_session=False)
-        self.repository.db.query(Assignment).filter(
-            Assignment.record_id.in_(record_ids)
-        ).delete(synchronize_session=False)
-        self.repository.db.query(ImportJob).filter(
-            ImportJob.dataset_id == dataset_id
-        ).delete(synchronize_session=False)
-        self.repository.db.query(DatasetFile).filter(
-            DatasetFile.dataset_id == dataset_id
-        ).delete(synchronize_session=False)
-
         self.repository.delete(dataset)

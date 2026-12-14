@@ -4,9 +4,11 @@ from unittest.mock import Mock, patch
 from uuid import uuid4
 
 from fastapi import HTTPException
+from sqlalchemy import select
 
 from app.api.imports.router import delete_import_job, execute_import
 from app.core.enums import ImportJobStatus
+from app.models.record import Record
 
 
 class ExecuteImportTests(unittest.TestCase):
@@ -52,11 +54,15 @@ class DeleteImportJobTests(unittest.TestCase):
     def setUp(self):
         self.job = SimpleNamespace(
             id=uuid4(),
+            dataset_id=uuid4(),
             dataset_file_id=uuid4(),
+            dataset_version_id=None,
             status=ImportJobStatus.VALIDATION_FAILED,
         )
         self.dataset_file = SimpleNamespace(
             id=self.job.dataset_file_id,
+            dataset_id=self.job.dataset_id,
+            dataset_version_id=None,
             object_key="projects/test/source.csv",
         )
         self.db = Mock()
@@ -80,8 +86,64 @@ class DeleteImportJobTests(unittest.TestCase):
         self.db.delete.assert_any_call(self.job)
         self.db.commit.assert_called_once()
 
-    def test_rejects_completed_job(self):
+    def test_rejects_active_job(self):
+        self.job.status = ImportJobStatus.QUEUED
+
+        with self.assertRaises(HTTPException) as error:
+            delete_import_job(self.job.id, self.db)
+
+        self.assertEqual(error.exception.status_code, 409)
+        self.db.delete.assert_not_called()
+        self.db.commit.assert_not_called()
+
+    def test_deletes_only_completed_import_version(self):
         self.job.status = ImportJobStatus.COMPLETED
+        self.job.dataset_version_id = uuid4()
+        dataset_version = SimpleNamespace(
+            id=self.job.dataset_version_id,
+            dataset_id=self.job.dataset_id,
+        )
+        self.db.query.return_value.filter.return_value.first.side_effect = [
+            self.job,
+            dataset_version,
+            None,
+            None,
+            self.dataset_file,
+        ]
+        self.db.query.return_value.filter.return_value.subquery.return_value = (
+            select(Record.id).subquery()
+        )
+        self.db.query.return_value.filter.return_value.all.return_value = []
+
+        with patch(
+            "app.api.imports.router.BlobStorageService"
+        ) as storage_service:
+            response = delete_import_job(self.job.id, self.db)
+
+        self.assertEqual(response.status_code, 204)
+        self.db.delete.assert_any_call(self.job)
+        self.db.delete.assert_any_call(dataset_version)
+        storage_service.return_value.delete_file.assert_called_once_with(
+            self.dataset_file.object_key
+        )
+        self.db.commit.assert_called_once()
+
+    def test_rejects_completed_version_with_annotation_work(self):
+        self.job.status = ImportJobStatus.COMPLETED
+        self.job.dataset_version_id = uuid4()
+        dataset_version = SimpleNamespace(
+            id=self.job.dataset_version_id,
+            dataset_id=self.job.dataset_id,
+        )
+        annotation = SimpleNamespace(id=uuid4())
+        self.db.query.return_value.filter.return_value.first.side_effect = [
+            self.job,
+            dataset_version,
+            annotation,
+        ]
+        self.db.query.return_value.filter.return_value.subquery.return_value = (
+            select(Record.id).subquery()
+        )
 
         with self.assertRaises(HTTPException) as error:
             delete_import_job(self.job.id, self.db)

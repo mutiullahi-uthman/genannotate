@@ -22,7 +22,11 @@ export default function ImportJobsTable({
       await queryClient.invalidateQueries({
         queryKey: ["imports", datasetId],
       });
-      toast.success("Import upload deleted.");
+      await queryClient.invalidateQueries({
+        queryKey: ["dataset", datasetId],
+      });
+      await queryClient.invalidateQueries({ queryKey: ["datasets"] });
+      toast.success("Import deleted.");
     },
   });
 
@@ -124,15 +128,18 @@ export default function ImportJobsTable({
       key: "actions",
       header: "Actions",
       render: (job) => {
-        const canDeleteJob = [
-          "PENDING",
-          "VALIDATION_FAILED",
-          "VALIDATED",
-          "FAILED",
+        const canDeleteJob = ![
+          "QUEUED",
+          "VALIDATING",
+          "IMPORTING",
         ].includes(job.status);
         if (!canDeleteJob) {
           return null;
         }
+
+        const confirmation = job.status === "COMPLETED"
+          ? "Delete this imported version, its records, and its source upload? The dataset and its other versions will remain. Versions with annotation or review work cannot be deleted."
+          : "Delete this unsuccessful or incomplete upload from history and its source file?";
 
         return (
           <button
@@ -140,9 +147,7 @@ export default function ImportJobsTable({
             disabled={deleteMutation.isPending}
             onClick={() => {
               if (
-                window.confirm(
-                  "Delete this unsuccessful or incomplete upload and its source file?",
-                )
+                window.confirm(confirmation)
               ) {
                 deleteMutation.mutate(job.id);
               }
@@ -161,8 +166,9 @@ export default function ImportJobsTable({
       <div>
         <h2 className="text-lg font-semibold">Import jobs</h2>
         <p className="text-sm text-slate-500">
-          Active imports refresh automatically every two seconds. Failed and
-          incomplete uploads can be deleted here.
+          Active imports refresh automatically every two seconds. Delete a
+          failed upload or remove a duplicate imported version here; the dataset
+          and its other versions are kept.
         </p>
       </div>
       <DataTable
