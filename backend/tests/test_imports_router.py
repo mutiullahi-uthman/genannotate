@@ -6,7 +6,11 @@ from uuid import uuid4
 from fastapi import HTTPException
 from sqlalchemy import select
 
-from app.api.imports.router import delete_import_job, execute_import
+from app.api.imports.router import (
+    delete_import_job,
+    execute_import,
+    list_dataset_import_jobs,
+)
 from app.core.enums import ImportJobStatus
 from app.models.annotation import Annotation
 from app.models.assignment import Assignment
@@ -15,6 +19,7 @@ from app.models.dataset_version import DatasetVersion
 from app.models.import_job import ImportJob
 from app.models.record import Record
 from app.models.review import Review
+from app.models.user import User
 
 
 class ExecuteImportTests(unittest.TestCase):
@@ -54,6 +59,48 @@ class ExecuteImportTests(unittest.TestCase):
         self.assertEqual(error.exception.status_code, 400)
         self.db.commit.assert_not_called()
         process_import_job.delay.assert_not_called()
+
+
+class ListDatasetImportJobsTests(unittest.TestCase):
+    def test_returns_import_numbers_files_and_uploaders(self):
+        newer_job = SimpleNamespace(
+            id=uuid4(),
+            status=ImportJobStatus.COMPLETED,
+            total_rows=10,
+            valid_rows=10,
+            invalid_rows=0,
+            error_message=None,
+        )
+        older_job = SimpleNamespace(
+            id=uuid4(),
+            status=ImportJobStatus.FAILED,
+            total_rows=0,
+            valid_rows=0,
+            invalid_rows=0,
+            error_message="Import failed",
+        )
+        query = Mock()
+        query.join.return_value = query
+        query.outerjoin.return_value = query
+        query.filter.return_value = query
+        query.order_by.return_value = query
+        query.all.return_value = [
+            (newer_job, "latest.csv", "Alex Smith"),
+            (older_job, "earlier.csv", "Sam Lee"),
+        ]
+        db = Mock()
+        db.query.return_value = query
+
+        result = list_dataset_import_jobs(uuid4(), db)
+
+        actual = [
+            (job["number"], job["file_name"], job["uploaded_by"])
+            for job in result
+        ]
+        self.assertEqual(
+            actual,
+            [(2, "latest.csv", "Alex Smith"), (1, "earlier.csv", "Sam Lee")],
+        )
 
 
 class DeleteImportJobTests(unittest.TestCase):

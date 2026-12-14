@@ -32,9 +32,19 @@ export default function ImportJobsTable({
 
   const columns: DataTableColumn<ImportJob>[] = [
     {
-      key: "id",
+      key: "number",
       header: "Job",
-      render: (job) => job.id.slice(0, 8),
+      render: (job) => `#${job.number}`,
+    },
+    {
+      key: "file_name",
+      header: "Source file",
+      render: (job) => job.file_name,
+    },
+    {
+      key: "uploaded_by",
+      header: "Uploaded / imported by",
+      render: (job) => job.uploaded_by ?? "Unknown uploader",
     },
     {
       key: "status",

@@ -26,6 +26,7 @@ from app.models.assignment import Assignment
 from app.models.import_job import ImportJob
 from app.models.record import Record
 from app.models.review import Review
+from app.models.user import User
 
 from app.core.enums import ImportJobStatus
 
@@ -254,21 +255,39 @@ def list_dataset_import_jobs(
     db: Session = Depends(get_db),
 ):
     jobs = (
-        db.query(ImportJob)
+        db.query(
+            ImportJob,
+            DatasetFile.file_name,
+            User.full_name,
+        )
+        .join(
+            DatasetFile,
+            ImportJob.dataset_file_id == DatasetFile.id,
+        )
+        .outerjoin(
+            User,
+            DatasetFile.uploaded_by_id == User.id,
+        )
         .filter(ImportJob.dataset_id == dataset_id)
-        .order_by(ImportJob.created_at.desc())
+        .order_by(
+            ImportJob.created_at.desc(),
+            ImportJob.id.desc(),
+        )
         .all()
     )
     return [
         {
             "id": str(job.id),
+            "number": len(jobs) - index,
+            "file_name": file_name,
+            "uploaded_by": uploaded_by,
             "status": job.status,
             "total_rows": job.total_rows,
             "valid_rows": job.valid_rows,
             "invalid_rows": job.invalid_rows,
             "error_message": job.error_message,
         }
-        for job in jobs
+        for index, (job, file_name, uploaded_by) in enumerate(jobs)
     ]
 
 

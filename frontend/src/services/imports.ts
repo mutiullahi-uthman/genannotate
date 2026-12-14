@@ -2,6 +2,9 @@ import { api } from "@/services/api";
 
 export type ImportJob = {
   id: string;
+  number: number;
+  file_name: string;
+  uploaded_by: string | null;
   status:
     | "PENDING"
     | "QUEUED"
