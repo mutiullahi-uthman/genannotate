@@ -89,9 +89,6 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: semgrep/semgrep
-    # Requires SEMGREP_APP_TOKEN secret in GitHub repo settings for Supply Chain reachability.
-    # Remove this `if:` line once the secret is configured.
-    if: ${{ env.SEMGREP_APP_TOKEN != '' }}
     env:
       SEMGREP_APP_TOKEN: ${{ secrets.SEMGREP_APP_TOKEN }}
     steps:
@@ -99,4 +96,5 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Run Semgrep CI (with local Python resolution)
+        if: ${{ env.SEMGREP_APP_TOKEN != '' }}
         run: semgrep ci --allow-local-builds
