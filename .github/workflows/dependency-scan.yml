@@ -1,0 +1,102 @@
+name: "Dependency & Supply Chain Scan"
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+    paths:
+      - "backend/requirements*.txt"
+      - "backend/Dockerfile"
+      - "frontend/package*.json"
+      - ".github/workflows/dependency-scan.yml"
+  schedule:
+    # Weekly full rescan every Monday at 06:00 UTC
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  trivy-fs-scan:
+    name: Trivy (Deps, Secrets, Misconfigs)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Run Trivy filesystem scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: v0.77.0
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          format: sarif
+          output: trivy-results.sarif
+          exit-code: "0" # Change to "1" to block PRs on HIGH/CRITICAL findings
+
+      - name: Upload Trivy results to GitHub Security
+        uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: trivy-results.sarif
+          category: trivy-fs
+
+  pip-audit:
+    name: pip-audit (Python Backend)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Run pip-audit (OSV + PyPI)
+        uses: pypa/gh-action-pip-audit@v1.1.0
+        with:
+          inputs: backend/requirements.txt
+          vulnerability-service: osv
+          # Set strict: true once unpinned packages in requirements.txt are pinned
+
+  npm-audit:
+    name: npm audit (Frontend)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Run npm audit (production + high/critical)
+        run: |
+          npm audit --omit=dev --audit-level=high
+
+  semgrep-supply-chain:
+    name: Semgrep Supply Chain & SAST
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    # Requires SEMGREP_APP_TOKEN secret in GitHub repo settings for Supply Chain reachability.
+    # Remove this `if:` line once the secret is configured.
+    if: ${{ env.SEMGREP_APP_TOKEN != '' }}
+    env:
+      SEMGREP_APP_TOKEN: ${{ secrets.SEMGREP_APP_TOKEN }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Run Semgrep CI (with local Python resolution)
+        run: semgrep ci --allow-local-builds
