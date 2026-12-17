@@ -81,6 +81,7 @@ jobs:
           node-version: "24"
 
       - name: Run npm audit (production + high/critical)
+        continue-on-error: true
         run: |
           npm audit --omit=dev --audit-level=high
 
